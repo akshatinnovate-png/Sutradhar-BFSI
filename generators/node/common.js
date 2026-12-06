@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const BASE = process.env.BASE || "http://localhost:8100";
 const OUT = process.env.OUT || path.join(__dirname, "..", "..", "data", "streams", "real");
-const CHROME = process.env.CHROME || "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome";
+const CHROME = process.env.CHROME || require("playwright").chromium.executablePath();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];

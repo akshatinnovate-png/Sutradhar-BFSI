@@ -14,10 +14,15 @@ dependencies = [
   "numpy>=1.26",
   "python-multipart>=0.0.9",
   "itsdangerous>=2.2",
+  "lightgbm>=4.3",
+  "onnxruntime>=1.18",
+  "scikit-learn>=1.4",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "maturin>=1.5,<2", "onnxmltools>=1.12", "onnx>=1.16"]
+# Real-browser data collection (OS-level input needs Linux with Xvfb).
+collect = ["websockets>=12", "pyautogui>=0.9.54"]
 
 [build-system]
 requires = ["setuptools>=68"]

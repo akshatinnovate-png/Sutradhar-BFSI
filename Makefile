@@ -5,8 +5,9 @@ DEVPORT ?= 8100
 .PHONY: setup seed run pitch test e2e fast collect dataset train onnx eval models clean
 
 setup:
-	uv venv -q .venv && uv pip install -q --python $(PY) -e ".[dev]"
-	cd generators/node && npm install --silent
+	@if command -v uv >/dev/null 2>&1; then uv venv -q .venv && uv pip install -q --python $(PY) -e ".[dev]"; \
+	 else python3 -m venv .venv && $(PY) -m pip install -q -e ".[dev]"; fi
+	cd generators/node && npm install --silent && npx playwright install chromium
 
 seed:
 	$(PY) -m sutradhar.seed --reset
@@ -22,7 +23,7 @@ test:
 
 # Browser end-to-end flow (needs the server running on $(PORT)).
 e2e:
-	BASE=http://localhost:$(PORT) node e2e/flow.js
+	NODE_PATH=generators/node/node_modules BASE=http://localhost:$(PORT) node e2e/flow.js
 
 # Rust hot path (actor features, mandate monitor) built into the venv.
 fast:

@@ -11,6 +11,7 @@
   "license": "ISC",
   "dependencies": {
     "ghost-cursor": "^1.4.2",
+    "playwright": "^1.63.0",
     "puppeteer-core": "^26.0.0"
   }
 }
