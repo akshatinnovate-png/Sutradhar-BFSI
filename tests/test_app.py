@@ -11,9 +11,9 @@ from sutradhar.demo import agents
 EXPECTED = {
     "honest": ("allow", "completed"),
     "injected": ("block", "declined"),
-    # A mandate breach to a well-known payee: the customer confirms or the bank reviews, depending on
-    # the trained model's probability. Never allowed, never blocked outright.
-    "overcap": (("step_up", "pending_confirmation"), ("hold", "held")),
+    # A cap breach to a well-known payee: never allowed. Step-up, hold or block is the cost argmin on the
+    # trained model's probability (the synthetic data labels agents overspending at known merchants as fraud).
+    "overcap": (("step_up", "pending_confirmation"), ("hold", "held"), ("block", "declined")),
     "replay": ("block", "declined"),
     "stolen": ("block", "declined"),
     "tampered": ("block", "declined"),

@@ -63,7 +63,8 @@ class World:
                 q.unlink()
         self.store = Store(path)
         self.rng = random.Random(seed)
-        self.t0 = t0 or time.time() - 35 * 86400
+        # Midnight-aligned (UTC), so hour-of-day features do not depend on when the build runs.
+        self.t0 = t0 or (time.time() // 86400 - 35) * 86400
         self.principals: list[dict] = []
         self.devices: dict[str, tuple] = {}
         self.agent_keys: dict[str, tuple] = {}

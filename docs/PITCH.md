@@ -56,12 +56,16 @@ That is the K2 typology: payee added today, mandate signed minutes ago, first hi
 transfer. It is stopped (hold or block, by expected cost) and the bank calls her. The customer can also pause all
 agents instantly.
 
-**A single threshold costs less than Sutradhar in your own table. Why?**
-Because it has no safety floors. Switch Sutradhar's floors off (the ablation) and it costs the same
-as the threshold. The difference is the deliberate price of sending undeclared automation,
-agents without a mandate and high-value first payments to the customer, rather than letting a
-model trained on synthetic data decide alone. A threshold also has no reasons, no mandate check
-and no kill switch.
+**Does Sutradhar beat a single tuned threshold on cost?**
+No, and say so. On the synthetic test set a single fraud-probability threshold, tuned on the
+validation split, costs less: the paired difference is on the impact page and in
+results/results.md, and its interval excludes zero. Sutradhar's fraud losses there come mostly
+from a few mule-farm bot payments it stepped up instead of blocking and one out-of-scope payment
+it allowed (outcomes by typology); its friction comes mostly from scheduled bill-pay bots, which
+always confirm with the customer by design. What a threshold cannot give is the rest: a reason
+for every decision, clause-by-clause mandate checks, cryptographic blocks that are proof rather
+than probability, a bank-wide kill switch, and no retuning when the next agent framework appears
+(leave-one-framework-out results).
 
 **Your accuracy is suspiciously high.**
 Yes: the humans are simulated and the attackers are scripted, so the classes separate more cleanly

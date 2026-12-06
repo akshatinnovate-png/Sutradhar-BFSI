@@ -156,6 +156,8 @@ def evaluate() -> dict:
     n = len(test)
     cost_per_1000 = {k: boot(per_1000, n, c) for k, c in cost.items()}
     diff = boot(lambda a, b: per_1000(a) - per_1000(b), n, cost["rules_only"], cost["sutradhar"])
+    # Paired: the same resampled sessions for both policies, so the interval is for the gap itself.
+    vs_threshold = boot(lambda a, b: per_1000(a) - per_1000(b), n, cost["sutradhar"], cost["best_threshold"])
 
     # ---- discrimination (model probability before floors)
     p_full = np.array([max(pi, scorer.rules_probability([k for c, k in r["items"] if c[0] in "MPK" and scorer.WEIGHTS.get(k, 0) > 0]))
@@ -253,6 +255,7 @@ def evaluate() -> dict:
         "cost_matrix": config.COST_MATRIX, "onboarding_exposure_inr": ONBOARDING_EXPOSURE_INR,
         "headline": {
             "cost_per_1000": cost_per_1000, "rules_minus_sutradhar_per_1000": diff,
+            "sutradhar_minus_best_threshold_per_1000": vs_threshold,
             "roc_auc": roc, "pr_auc": pr, "roc_auc_model_only": roc_model_only,
             "fraud_stopped": recall_all, "legit_friction": legit_friction,
             "unseen_recall": unseen_recall, "actor_macro_f1": macro, "hard_mode_recall": hard_recall,
@@ -343,7 +346,10 @@ def markdown(r: dict) -> str:
     for k, v in sorted(H["cost_per_1000"].items(), key=lambda kv: kv[1]["mean"]):
         L.append(f"| {names.get(k, k)} | {v['mean']:,.0f} [{v['lo']:,.0f}, {v['hi']:,.0f}] |")
     d = H["rules_minus_sutradhar_per_1000"]
-    L += [f"\nRules-only minus Sutradhar: ₹{d['mean']:,.0f} per 1,000 sessions [{d['lo']:,.0f}, {d['hi']:,.0f}].\n",
+    t = H["sutradhar_minus_best_threshold_per_1000"]
+    L += [f"\nRules-only minus Sutradhar: ₹{d['mean']:,.0f} per 1,000 sessions [{d['lo']:,.0f}, {d['hi']:,.0f}].",
+          f"Sutradhar minus best single threshold (paired): ₹{t['mean']:,.0f} [{t['lo']:,.0f}, {t['hi']:,.0f}]"
+          + (" — the interval includes zero: on this test set the two cannot be told apart.\n" if t["lo"] <= 0 <= t["hi"] else ".\n"),
           "## Headline metrics\n", "| Metric | Value [95% CI] |", "|---|---|",
           f"| Fraud ROC-AUC (with rule floor) | {_ci(H['roc_auc'])} |", f"| Fraud ROC-AUC (model only) | {H['roc_auc_model_only']:.3f} |",
           f"| Fraud PR-AUC | {_ci(H['pr_auc'])} |", f"| Fraud stopped (not allowed) | {_ci(H['fraud_stopped'])} |",

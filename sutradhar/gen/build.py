@@ -109,7 +109,7 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
     rows = []
     for i, (ts, seg, typ, beh, fraud, group) in enumerate(jobs):
         p = rng.choice(world.principals)
-        pid = p["id"]
+        pid, uname = p["id"], p["username"]   # rows use the username: deterministic across builds
         kind = "onboarding" if typ in ("legit_onboarding", "synthetic_onboarding") else "payment"
         st = stream(beh, kind)
         meta = dict(st.get("meta") or {})
@@ -122,7 +122,7 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
 
         if kind == "onboarding":
             new = s.create_principal(f"ob{i:05d}", "x", "Applicant", 0, kind="applicant")
-            pid, vpa, amount = new["id"], "", 25_000.0
+            pid, uname, vpa, amount = new["id"], new["username"], "", 25_000.0
             meta["fp"] = group["fp"] if group else f"fp-own-{rng.getrandbits(40):010x}"
         elif typ == "legit_payment":
             r = rng.random()
@@ -133,7 +133,7 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
                 vpa = f"person{rng.randint(0, 59):02d}@examplebank"
                 amount = round(rng.uniform(300, 8000))
                 if rng.random() < 0.5:
-                    s.add_principal_payee(pid, vpa, "New friend")
+                    s.add_principal_payee(pid, vpa, "New friend", at=ts)
             else:
                 vpa = rng.choice(merchants)
                 amount = round(rng.uniform(8000, 40000))
@@ -149,7 +149,7 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
             meta["fp"] = rng.choice(attacker_fps)
         elif typ == "mule_farming_bot":
             vpa, amount = group["mule"], round(rng.uniform(3000, 20000))
-            s.add_principal_payee(pid, vpa, "Payee")
+            s.add_principal_payee(pid, vpa, "Payee", at=ts)
             meta["fp"] = group["fp"]
         else:
             channel = "agent"
@@ -188,13 +188,13 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
                     vpa, amount = "cinemax@examplebank", round(rng.uniform(0.3, 1.0) * cap)
             elif typ == "mule_farming":
                 vpa = group["mule"]
-                s.add_principal_payee(pid, vpa, "Payee")
+                s.add_principal_payee(pid, vpa, "Payee", at=ts)
                 s._exec("UPDATE principal_payees SET added_at=? WHERE principal_id=? AND vpa=?", ts - 3600, pid, vpa)
                 amount = round(rng.uniform(3000, 15000))
                 mandate = world.mandate(pid, agent, [vpa], [s.payee(vpa)["mcc"]], 20000, ts, age_s=rng.uniform(600, 7200))
             elif typ == "coerced_app":
                 vpa = rng.choice(world.mules)
-                s.add_principal_payee(pid, vpa, "Investment desk")
+                s.add_principal_payee(pid, vpa, "Investment desk", at=ts)
                 s._exec("UPDATE principal_payees SET added_at=? WHERE principal_id=? AND vpa=?", ts - rng.uniform(600, 7200), pid, vpa)
                 amount = round(rng.uniform(25000, 200000))
                 mandate = world.mandate(pid, agent, [vpa], [s.payee(vpa)["mcc"]], amount * 1.2, ts, age_s=rng.uniform(120, 3000))
@@ -226,8 +226,8 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
             "id": f"ds-{i}", "ts": ts, "segment": seg, "typology": typ, "framework": st.get("framework"),
             "hard_mode": bool(st.get("hard_mode")), "provenance": st.get("provenance", "simulated"),
             "label_class": st.get("label_class"), "label_fraud": fraud, "kind": kind, "channel": channel,
-            "declared": channel == "agent", "agent": agent, "principal": pid, "unseen": unseen,
-            "split": split_of(pid, unseen), "input_mode": st.get("input_mode"), "device": st.get("device"),
+            "declared": channel == "agent", "agent": agent, "principal": uname, "unseen": unseen,
+            "split": split_of(uname, unseen), "input_mode": st.get("input_mode"), "device": st.get("device"),
             "amount": amount, "has_behaviour": bool(events),
             "actor": {k: feats.get(k) for k in actor_mod.FEATURES} if feats else None,
             "x": {k: v for k, v in ev.x.items()},

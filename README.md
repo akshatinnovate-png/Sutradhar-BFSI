@@ -54,7 +54,7 @@ Use `localhost` (not an IP address): browsers only allow WebCrypto security keys
 |---|---|---|
 | honest | PantryPal pays FreshMart inside Asha's mandate | allow |
 | injected | A poisoned review redirects payment to `freshrnart` | block (M2, P1, P3, P2) |
-| overcap | ₹9,000 against a ₹5,000 cap | step-up or hold (M1) |
+| overcap | ₹9,000 against a ₹5,000 cap | never allowed: step-up, hold or block by risk (M1); currently block |
 | replay / stolen / tampered | Replayed request, another agent's key, edited cap | block (M7 / M8 / M0) |
 | no_mandate | Agent pays with no mandate | step-up |
 | mule_farm | Four ring accounts sign **valid** mandates; one key pays one lookalike for all | not allowed (K1), key auto-quarantined bank-wide |

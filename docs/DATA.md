@@ -33,6 +33,10 @@ make models    # dataset → train → ONNX export → evaluation (about 2 minut
 3. **Split** by account holder (hash): 60% train, 15% validation, 10% calibration, 15% test.
    All unseen-segment sessions (Stagehand-style agents, Cyrillic homoglyphs) go to test only.
 
+Builds are deterministic: the split hashes the world username (not a database id), the world
+starts at a fixed midnight offset, and every timestamp comes from the simulated clock. Two builds,
+even days apart, produce identical rows apart from absolute timestamps.
+
 `data/dataset/MANIFEST.json` records the counts by segment and provenance for the current build.
 
 ## Labels

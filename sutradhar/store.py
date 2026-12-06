@@ -159,8 +159,9 @@ class Store:
     def payee(self, vpa: str) -> dict | None:
         return self._one("SELECT * FROM payees WHERE vpa=?", vpa.strip().lower())
 
-    def add_principal_payee(self, pid: str, vpa: str, nickname: str) -> None:
-        self._exec("INSERT OR IGNORE INTO principal_payees VALUES (?,?,?,?)", pid, vpa.lower(), nickname, time.time())
+    def add_principal_payee(self, pid: str, vpa: str, nickname: str, at: float | None = None) -> None:
+        self._exec("INSERT OR IGNORE INTO principal_payees VALUES (?,?,?,?)", pid, vpa.lower(), nickname,
+                   time.time() if at is None else at)
 
     def principal_payees(self, pid: str) -> list[dict]:
         return self._all(

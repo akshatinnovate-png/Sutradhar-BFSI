@@ -28,10 +28,10 @@
   },
   "fraud": 830,
   "splits": {
-    "train": 915,
-    "val": 231,
-    "cal": 93,
-    "test": 361
+    "train": 816,
+    "val": 283,
+    "cal": 171,
+    "test": 330
   },
   "note": "Rows with provenance 'simulated' come from the behaviour simulator. Results on them validate the pipeline; they are not evidence about real humans or real agents."
 }

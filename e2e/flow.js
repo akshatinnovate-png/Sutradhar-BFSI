@@ -78,14 +78,14 @@ async function pay(page, vpa, amount, isNew) {
   check(verdict === "Blocked", "lookalike mule payee blocked (got " + verdict + ")");
 
   // Agents act with the mandate the browser just signed.
-  for (const sc of ["honest", "injected", "overcap"]) {
+  for (const sc of ["honest", "injected", "overcap", "no_mandate"]) {
     await page.request.post(BASE + "/demo/api/run/" + sc);
     await page.waitForTimeout(500);
   }
   await page.goto(BASE + "/approvals");
   await page.screenshot({ path: `${SHOTS}/07-approvals.png`, fullPage: true });
   const before = await page.locator("[id^=ap-]").count();
-  check(before >= 1, "over-cap agent payment waits for the account holder");
+  check(before >= 1, "agent payment without a covering mandate waits for the account holder");
   await page.locator("[id^=ap-] .btn.gold").first().click();
   await page.waitForSelector(".chip.allow", { timeout: 10000 });
   check(true, "account holder approved with a security-key signature");

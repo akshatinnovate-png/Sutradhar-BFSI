@@ -75,6 +75,10 @@ mode and latency.
   small. Treat it as a smoke test.
 - **Label noise.** Some fraud typologies can produce payments that fit the mandate, and the
   dataset keeps them.
+- **A single threshold is cheaper on cost alone.** On the synthetic test set, a fraud-probability
+  threshold tuned on the validation split has a lower expected cost than Sutradhar (paired
+  bootstrap difference in results.md). Sutradhar's case rests on reasons, mandate checks,
+  cryptographic controls, containment and robustness to unseen frameworks, not on beating it here.
 - **Cost matrix.** These are the brief's default costs. Onboarding uses a notional exposure of
   ₹25,000 per account. Different matrices move the thresholds; the policy code takes them from
   `config.COST_MATRIX`.

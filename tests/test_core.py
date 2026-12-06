@@ -112,3 +112,4 @@ def test_probes_are_neutral_and_hidden_from_assistive_tech():
     assert 'aria-hidden="true"' in html and 'class="probe-pad"' in html
     assert str(probes.label(p, "Amount")).replace("<span></span>", "") == "Amount"
     assert str(probes.pad(probes.none())) == ""
+
