@@ -86,7 +86,7 @@ class Models:
 
     def _load(self) -> None:
         import lightgbm as lgb
-        meta = json.loads((self.path / "meta.json").read_text())
+        meta = json.loads((self.path / "meta.json").read_text(encoding="utf-8"))
         self.meta = meta
         self.actor = lgb.Booster(model_file=str(self.path / "actor.txt"))
         self.fusion = lgb.Booster(model_file=str(self.path / "fusion.txt"))

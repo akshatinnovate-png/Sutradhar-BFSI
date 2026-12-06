@@ -124,7 +124,7 @@ def per_1000(c):
 def evaluate() -> dict:
     t0 = time.time()
     rows = load_rows()
-    manifest = json.loads((DATA / "MANIFEST.json").read_text())
+    manifest = json.loads((DATA / "MANIFEST.json").read_text(encoding="utf-8"))
     m = Models()
     if not m.ready:
         raise SystemExit("No trained models: run `make train` first.")
@@ -273,8 +273,8 @@ def evaluate() -> dict:
         "seconds": round(time.time() - t0, 1),
     }
     OUT.mkdir(exist_ok=True)
-    (OUT / "results.json").write_text(json.dumps(res, indent=1))
-    (OUT / "results.md").write_text(markdown(res))
+    (OUT / "results.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    (OUT / "results.md").write_text(markdown(res), encoding="utf-8")
     print(markdown(res))
     return res
 

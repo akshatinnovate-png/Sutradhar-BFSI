@@ -41,7 +41,7 @@ FUSION_PARAMS = dict(objective="binary", learning_rate=0.05, num_leaves=15, min_
 
 
 def load_rows(path: Path = DATA) -> list[dict]:
-    with gzip.open(path / "rows.jsonl.gz", "rt") as fh:
+    with gzip.open(path / "rows.jsonl.gz", "rt", encoding="utf-8") as fh:
         return [json.loads(line) for line in fh]
 
 
@@ -115,7 +115,7 @@ def fusion_matrix(rows, probs, ood, thr):
 def train(rows=None, out: Path = MODEL_DIR) -> dict:
     t = time.time()
     rows = rows or load_rows()
-    manifest = json.loads((DATA / "MANIFEST.json").read_text())
+    manifest = json.loads((DATA / "MANIFEST.json").read_text(encoding="utf-8"))
     actor, qhat, ranker, ref, thr, probs, ood = train_actor(rows)
 
     split = {sp: [r for r in rows if r["split"] == sp] for sp in ("train", "val", "cal", "test")}
@@ -145,7 +145,7 @@ def train(rows=None, out: Path = MODEL_DIR) -> dict:
     actor.save_model(str(out / "actor.txt"), num_iteration=actor.best_iteration)
     fusion.save_model(str(out / "fusion.txt"), num_iteration=fusion.best_iteration)
     np.save(out / "ood_ref.npy", ref.astype(np.float32))
-    (out / "meta.json").write_text(json.dumps(meta, indent=1))
+    (out / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     print(f"trained {meta['version']} in {time.time() - t:.1f} s: actor {actor.best_iteration} rounds, "
           f"fusion {fusion.best_iteration} rounds, conformal q-hat {qhat:.3f}, OOD threshold {thr:.3f}")
     return meta

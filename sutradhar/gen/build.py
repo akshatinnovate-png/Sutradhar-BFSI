@@ -56,7 +56,7 @@ def load_real() -> dict[str, list[dict]]:
             files[stem] = f
     for f in files.values():
         opener = gzip.open if f.suffix == ".gz" else open
-        with opener(f, "rt") as fh:
+        with opener(f, "rt", encoding="utf-8") as fh:
             for line in fh:
                 s = json.loads(line)
                 pools[s["segment"]].append(s)
@@ -236,7 +236,7 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
             "mandate_ok": ev.mandate_ok, "paid_before": ev.paid_before,
         })
     out.mkdir(parents=True, exist_ok=True)
-    with gzip.open(out / "rows.jsonl.gz", "wt") as fh:
+    with gzip.open(out / "rows.jsonl.gz", "wt", encoding="utf-8") as fh:
         for r in rows:
             fh.write(json.dumps(r) + "\n")
     summary = defaultdict(lambda: defaultdict(int))
@@ -249,10 +249,10 @@ def build(seed: int = 7, out: Path = OUT) -> list[dict]:
         "splits": {sp: sum(1 for r in rows if r["split"] == sp) for sp in ("train", "val", "cal", "test")},
         "note": "Rows with provenance 'simulated' come from the behaviour simulator. Results on them validate the "
                 "pipeline; they are not evidence about real humans or real agents.",
-    }, indent=2))
+    }, indent=2), encoding="utf-8")
     return rows
 
 
 if __name__ == "__main__":
     rows = build()
-    print(json.loads((OUT / "MANIFEST.json").read_text()))
+    print(json.loads((OUT / "MANIFEST.json").read_text(encoding="utf-8")))

@@ -138,7 +138,7 @@ def main(n: int):
                 gui.moveTo(random.randint(50, W - 50), random.randint(50, H - 50))
                 row = session(pg, gui, random.choice(["linear", "ease", "out"]))
                 OUT.parent.mkdir(parents=True, exist_ok=True)
-                with OUT.open("a") as f:
+                with OUT.open("a", encoding="utf-8") as f:
                     f.write(json.dumps(row) + "\n")
                 ok += 1
             except Exception as e:  # keep going; report at the end

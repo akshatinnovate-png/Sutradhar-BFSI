@@ -16,7 +16,7 @@ def _sessions():
     out = [sim.make(k, random.Random(i), kind) for i, (k, kind) in enumerate(
         [(k, kind) for k in ("human", "scripted", "llm", "hard", "stagehand") for kind in ("payment", "onboarding")] * 12)]
     for f in sorted(glob.glob("data/streams/real/*.jsonl"))[:4]:
-        out += [json.loads(line) for line in open(f)][:20]
+        out += [json.loads(line) for line in open(f, encoding="utf-8")][:20]
     out.append({"events": [], "meta": {}})
     out.append({"events": [{"t": 1, "type": "click", "is_trusted": False}], "meta": {"webdriver": True, "user_agent": "HeadlessChrome"}})
     return out

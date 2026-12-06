@@ -1008,7 +1008,7 @@ async def impact_data():
             friction += 1
         lat.append(d.get("latency_ms") or 0)
     lat.sort()
-    offline = json.loads(RESULTS.read_text()) if RESULTS.exists() else None
+    offline = json.loads(RESULTS.read_text(encoding="utf-8")) if RESULTS.exists() else None
     agents = [{"name": a["name"], **store.agent_status(a["kid"])} for a in store.agents()]
     return {
         "live": {"decisions": len(ds), "by_action": by_action, "by_class": by_class,
