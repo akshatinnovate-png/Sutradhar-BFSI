@@ -2,7 +2,7 @@
 name = "sutradhar_fast"
 version = "0.1.0"
 edition = "2021"
-description = "Rust hot path for Sutradhar: actor feature extraction (motor, Hick-Hyman, think-time, typing)"
+description = "Rust hot path for Sutradhar: actor feature extraction and the mandate runtime monitor"
 license = "MIT"
 
 [lib]
@@ -12,6 +12,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "alloc"] }
+unicode_names2 = "1"
 
 [profile.release]
 lto = true

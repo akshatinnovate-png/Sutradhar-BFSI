@@ -102,11 +102,14 @@ Legend: ✅ built · 🟡 partly built (interim) · ⬜ not started.
 - ✅ **F30** Pitch mode (`/pitch`): 25-minute run-of-show with timer, presenter notes, scenario buttons and a demo reset. Script in [PITCH.md](PITCH.md).
 
 ### G. Hot path
-- 🟡 **F26 [S5]** Hot path:
+- ✅ **F26 [S5]** Hot path:
   - ✅ Rust (PyO3) actor feature extractor: parity-tested against Python on every dataset session.
   - ✅ ONNX Runtime models: parity within 1e-5.
   - ✅ Both latencies reported in `results/results.md`.
-  - ⬜ Mandate monitor in Rust: the Python checker is already well under a millisecond.
+  - ✅ Mandate monitor in Rust (`fastpath/src/mandate.rs`): clauses M1–M8 with identical messages
+    (homoglyph reveal, ₹ formatting, validity dates). Compiled once per signed token and cached.
+    Parity-tested on 3,000 randomized mandates and requests, including window boundaries, rounding
+    ties and malformed payloads. Per request: 6.6 µs p50 against 13.3 µs for the Python reference.
 
 ## Data, evaluation and schedule
 - **Data** ([DATA.md](DATA.md)): 1,600 sessions. The 60/15/10/15 split covers the in-distribution sessions; all unseen sessions are test-only.

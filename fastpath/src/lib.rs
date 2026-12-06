@@ -1,4 +1,7 @@
-//! Rust hot path for Sutradhar's actor channel: a line-for-line port of
+//! Rust hot path for Sutradhar. Two ports, both parity-tested against the Python reference:
+//!
+//! * `mandate`: the mandate runtime monitor (`sutradhar.monitor.CompiledMandate`, clauses M1–M8).
+//! * this file: actor feature extraction, a line-for-line port of
 //! `sutradhar.actor.features` (motor laws, Hick-Hyman and think-time regressions, typing rhythm,
 //! cross-channel coherence). Parity with the Python reference is enforced by
 //! `tests/test_fastpath.py` on every session of the dataset.
@@ -10,6 +13,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use serde_json::Value;
+
+mod mandate;
 
 const TELEPORT_WINDOW_MS: f64 = 300.0;
 const PATH_GAP_MS: f64 = 400.0;
@@ -432,6 +437,7 @@ fn actor_features_batch<'py>(py: Python<'py>, sessions_json: &str) -> PyResult<V
 fn sutradhar_fast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(actor_features, m)?)?;
     m.add_function(wrap_pyfunction!(actor_features_batch, m)?)?;
-    m.add("__doc__", "Rust hot path for Sutradhar actor features")?;
+    m.add_class::<mandate::Mandate>()?;
+    m.add("__doc__", "Rust hot path for Sutradhar: actor features and the mandate monitor")?;
     Ok(())
 }

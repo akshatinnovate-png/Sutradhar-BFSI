@@ -75,7 +75,8 @@ make models    # build the dataset → train → export ONNX → evaluate (resul
   model cannot talk down.
 - **Policy:** expected-cost argmin plus safety floors, one function (`scorer.policy`) shared by
   the live service and the evaluation.
-- **Hot path:** Rust (PyO3) actor features and ONNX Runtime models, both parity-tested.
+- **Hot path:** Rust (PyO3) actor features and mandate monitor, and ONNX Runtime models, all parity-tested
+  against the Python reference (`SUTRADHAR_RUST=0` switches Rust off).
 
 See [results/results.md](results/results.md) and the [model card](docs/MODEL_CARD.md).
 
@@ -100,7 +101,7 @@ sutradhar/gen/         behaviour simulator, account world, dataset builder
 sutradhar/web.py       bank + agent API + Sutradhar service + console, case files, lab, pitch
 sutradhar/demo/        signed demo agents and scenarios
 generators/            real-browser runners (Node) and OS-level input (Python, Xvfb)
-fastpath/              Rust (PyO3) actor feature extractor
+fastpath/              Rust (PyO3) actor feature extractor and mandate monitor
 ```
 
 See [docs/PLAN.md](docs/PLAN.md) for the plan and the status of each feature.

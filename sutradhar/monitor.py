@@ -6,12 +6,20 @@ has a deterministic reason code that names its clause.
 """
 from __future__ import annotations
 
-from .payee import reveal
-
+import json
+import os
+from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from .crypto.keys import strip_kid_ref
+from .payee import reveal
+
+try:  # Rust hot path (fastpath/src/mandate.rs), parity-tested against CompiledMandate below
+    import sutradhar_fast as _fast
+    _RustMandate = getattr(_fast, "Mandate", None)
+except ImportError:  # pragma: no cover - optional
+    _RustMandate = None
 
 CLAUSES = {
     "M0": "valid mandate",
@@ -134,3 +142,73 @@ class CompiledMandate:
                f"payment {today + 1} in 24 h exceeds the mandate's {self.max_per_day} per day")
         self.passed = passed
         return v
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_US = timedelta(microseconds=1)
+
+
+def _us(dt: datetime) -> int:
+    """Exact integer microseconds since the epoch, so window boundaries match datetime comparisons."""
+    return (dt - _EPOCH) // _US
+
+
+class FastMandate:
+    """CompiledMandate's interface, with the clause checks running in Rust."""
+
+    def __init__(self, payload: dict, rs) -> None:
+        self.payload = payload
+        self._rs = rs
+        self.agent_thumbprint = rs.agent_thumbprint
+        self.max_per_txn = rs.max_per_txn
+        self.rolling_amount = rs.rolling_amount
+        self.rolling_days = rs.rolling_days
+        self.max_per_day = rs.max_per_day
+        self.passed: list[str] = []
+
+    @property
+    def payees(self) -> frozenset[str]:
+        return frozenset(self._rs.payees)
+
+    @property
+    def mcc(self) -> frozenset[str]:
+        return frozenset(self._rs.mcc)
+
+    def check(self, *, agent_thumbprint: str, vpa: str, amount: float, mcc: str | None,
+              now: datetime, history: list[SpendRecord]) -> list[Violation]:
+        failed, self.passed = self._rs.check(agent_thumbprint, vpa, float(amount), None if mcc is None else str(mcc),
+                                             _us(now), [(_us(r.at), float(r.amount)) for r in history])
+        return [Violation(code, message) for code, message in failed]
+
+
+def rust_enabled() -> bool:
+    return _RustMandate is not None and os.environ.get("SUTRADHAR_RUST", "1") != "0"
+
+
+# Compiled Rust mandates, keyed by the exact signed token they came from: identical signed bytes
+# always carry an identical payload, so an edited mandate can never hit a cached entry. The Rust
+# object is immutable; each request gets its own FastMandate wrapper (and its own .passed list).
+_CACHE: OrderedDict[str, object] = OrderedDict()
+_CACHE_MAX = 4096
+
+
+def compile_mandate(payload: dict, cache_key: str | None = None) -> CompiledMandate | FastMandate:
+    """Compile a verified mandate, in Rust when the extension is installed (SUTRADHAR_RUST=0
+    disables it). Pass the signed token as cache_key to compile each mandate once. A payload the
+    Rust compiler rejects goes to the reference compiler, which raises the analyst-facing error
+    (or, for an odd but valid payload, checks it in Python)."""
+    if rust_enabled():
+        rs = _CACHE.get(cache_key) if cache_key else None
+        if rs is None:
+            try:
+                rs = _RustMandate(json.dumps(payload, default=str))
+            except ValueError:
+                return CompiledMandate.compile(payload)
+            if cache_key:
+                _CACHE[cache_key] = rs
+                if len(_CACHE) > _CACHE_MAX:
+                    _CACHE.popitem(last=False)
+        else:
+            _CACHE.move_to_end(cache_key)
+        return FastMandate(payload, rs)
+    return CompiledMandate.compile(payload)

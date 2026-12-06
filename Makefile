@@ -24,7 +24,7 @@ test:
 e2e:
 	BASE=http://localhost:$(PORT) node e2e/flow.js
 
-# Rust hot path (actor features) built into the venv.
+# Rust hot path (actor features, mandate monitor) built into the venv.
 fast:
 	cd fastpath && VIRTUAL_ENV=$(CURDIR)/.venv ../.venv/bin/maturin develop --release -q
 

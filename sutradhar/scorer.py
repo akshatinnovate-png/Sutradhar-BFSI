@@ -19,7 +19,7 @@ from . import config, decision
 from .crypto.httpsig import SignatureError, VerifiedSignature
 from .crypto.jws import JWSError, verify_compact
 from .crypto.keys import load_public_jwk
-from .monitor import CompiledMandate, SpendRecord
+from .monitor import SpendRecord, compile_mandate
 from .payee import lookalike_of, names_match, principal_ref, reveal
 from .store import Store, new_id
 
@@ -216,7 +216,7 @@ def _authority(store, ev, ctx, principal_id, vpa, amount, mcc, now, pmeta) -> No
         ev.authority["status"] = "rejected"
         return
     try:
-        compiled = CompiledMandate.compile(payload)
+        compiled = compile_mandate(payload, cache_key=ctx.mandate_token)
     except (ValueError, KeyError, TypeError) as exc:
         ev.block("M0", f"mandate is malformed ({exc})")
         x["mandate_invalid"] = 1.0

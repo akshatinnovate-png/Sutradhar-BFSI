@@ -85,8 +85,8 @@ sessions is reported by input mode (keyboard-only, screen reader, touch, touchpa
 the payee and amount shown (what you see is what you sign).
 
 **Latency?**
-Feature extraction is in Rust and models run on ONNX Runtime, both parity-tested against the
-Python reference. See results/results.md for p50/p95 over 10,000 replays.
+Feature extraction and the mandate clause checks are in Rust, and models run on ONNX Runtime, all
+parity-tested against the Python reference. See results/results.md for p50/p95 over 10,000 replays.
 
 **Privacy?**
 The logger records positions, timings, key *class* and key distance, never key values or field
