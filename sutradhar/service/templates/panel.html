@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sutradhar · Live console</title><link rel="icon" href="/static/img/sutradhar.svg"><link rel="stylesheet" href="/static/css/bank.css">
+<style>
+body { background: #f4f4fb; }
+.sdbar { background: var(--sd-900); color: #c7d2fe; }
+.sdbar .wrap { display: flex; align-items: center; gap: .8rem; padding: .7rem 1.2rem; max-width: none; }
+.sdbar strong { color: #fff; font-size: 1.1rem; } .sdbar .live { margin-left: auto; font-size: .8rem; }
+.sdbar .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f87171; margin-right: .3rem; }
+.sdbar .dot.on { background: #34d399; }
+.layout { display: grid; grid-template-columns: 1fr 340px; gap: 1rem; padding: 1rem 1.2rem; }
+.compact .layout { grid-template-columns: 1fr; padding: .6rem; } .compact .side { display: none; }
+.dcard { background: #fff; border: 1px solid #e3e4fb; border-radius: 12px; padding: .8rem .9rem; margin-bottom: .7rem; box-shadow: var(--shadow); animation: pop .35s ease; }
+@keyframes pop { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dtop { display: flex; gap: .8rem; align-items: center; }
+.dtop .who { flex: 1; min-width: 0; } .dtop .who b { color: var(--navy-800); }
+.bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: .6rem 0; }
+.bar { font-size: .72rem; color: var(--ink-3); } .bar i { display: block; height: 6px; border-radius: 4px; background: #e5e7f3; margin-top: .2rem; position: relative; overflow: hidden; }
+.bar i::after { content: ""; position: absolute; inset: 0; width: var(--w); background: var(--c); }
+details summary { cursor: pointer; font-size: .8rem; color: var(--sd-700); }
+pre { white-space: pre-wrap; font-size: .75rem; background: #f6f7fb; padding: .5rem; border-radius: 6px; max-height: 240px; overflow: auto; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+.stat { background: #fff; border: 1px solid #e3e4fb; border-radius: 10px; padding: .6rem; } .stat b { font-size: 1.3rem; display: block; color: var(--navy-800); }
+.empty { color: var(--ink-3); text-align: center; padding: 2rem; }
+</style></head>
+<body class="{{ 'compact' if compact }}">
+<div class="sdbar"><div class="wrap"><img src="/static/img/sutradhar.svg" width="30" height="30" alt="">
+  <div><strong>Sutradhar</strong> <span class="small">Know Your Agent · live decisions</span></div>
+  <span class="live"><span class="dot" id="dot"></span><span id="conn">connecting</span></span></div></div>
+<div class="layout">
+  <div><div id="feed"><div class="empty">Waiting for the first payment…</div></div></div>
+  <aside class="side">
+    <div class="card" style="margin-bottom:1rem"><h2>Session totals</h2><div class="stats" id="stats"></div></div>
+    <div class="card" style="margin-bottom:1rem"><h2>Analyst queue <span class="small muted">held payments</span></h2><div id="holds" class="small muted">None.</div></div>
+    <div class="card small"><h2>Reason code families</h2>
+      <p><b>S</b> agent signature (RFC 9421) · <b>M</b> mandate clause · <b>P</b> payee lineage · <b>I</b> principal profile · <b>A</b> automation artefacts · <b>V</b> verified good evidence · <b>C</b> cost decision</p>
+      <p class="muted">Model: interim additive log-odds (monotone). Replaced by the calibrated LightGBM once the dataset is built.</p></div>
+  </aside>
+</div>
+<script src="/static/js/sutradhar-ui.js"></script>
+<script>
+const U = SutradharUI, feed = document.getElementById("feed"), counts = { allow: 0, step_up: 0, hold: 0, block: 0 };
+let lat = [];
+function bar(label, lo) {
+  const w = Math.min(100, Math.abs(lo) * 12), c = lo > 0 ? "var(--bad)" : "var(--ok)";
+  return `<div class="bar">${label} ${lo > 0 ? "+" : ""}${lo.toFixed(1)}<i style="--w:${w}%;--c:${c}"></i></div>`;
+}
+function card(d, txn, src) {
+  const who = d.channel === "agent"
+    ? `<b>${U.esc((d.channels.authority.agent || {}).name || "Unsigned agent")}</b> for ${U.esc(d.principal || "?")}`
+    : `<b>${U.esc(d.principal || "?")}</b> in a browser session`;
+  return `<div class="dcard" id="${d.decision_id}">
+    <div class="dtop"><div class="gauge" style="--v:${d.trust_score};--gc:${U.gaugeColour(d.trust_score)}"><span>${d.trust_score}</span></div>
+      <div class="who">${who}<div class="small">₹${Number(d.amount_inr).toLocaleString("en-IN")} → <span class="mono">${U.esc(d.payee)}</span></div>
+      <div class="small muted">${U.CLS[d.agent_class] || d.agent_class} · ${d.latency_ms} ms · ${new Date(d.ts * 1000).toLocaleTimeString()}${src ? " · via " + src : ""}</div></div>
+      <span class="chip ${d.action}">${U.ACT[d.action]}</span></div>
+    <div class="bars">${bar("Actor", d.channels.actor.log_odds)}${bar("Authority", d.channels.authority.log_odds)}${bar("Intent", d.channels.intent.log_odds)}</div>
+    ${U.reasonsHTML(d.reason_codes)}
+    <details style="margin-top:.4rem"><summary>Evidence</summary><pre>${U.esc(JSON.stringify({ channels: d.channels, expected_costs: d.expected_costs, thresholds: d.thresholds, p_fraud: d.p_fraud }, null, 2))}</pre></details>
+  </div>`;
+}
+function add(d, txn, src, prepend = true) {
+  if (feed.querySelector(".empty")) feed.innerHTML = "";
+  feed.insertAdjacentHTML(prepend ? "afterbegin" : "beforeend", card(d, txn, src));
+  counts[d.action]++; lat.push(d.latency_ms); stats();
+}
+function stats() {
+  const s = [...lat].sort((a, b) => a - b), p = (q) => (s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))].toFixed(1) : "–");
+  document.getElementById("stats").innerHTML = Object.entries(counts).map(([k, v]) => `<div class="stat"><b>${v}</b>${U.ACT[k]}</div>`).join("")
+    + `<div class="stat"><b>${p(0.5)}</b>p50 ms</div><div class="stat"><b>${p(0.95)}</b>p95 ms</div>`;
+}
+async function holds() {
+  const r = await fetch("/sutradhar/api/decisions?limit=1").then((x) => x.json());
+  const el = document.getElementById("holds");
+  el.innerHTML = r.holds.length ? r.holds.map((t) => `<div style="padding:.4rem 0;border-bottom:1px solid #eee">
+      <b>${U.esc(t.display_name)}</b> ₹${Number(t.amount).toLocaleString("en-IN")} → <span class="mono">${U.esc(t.vpa)}</span><br>
+      <button class="btn secondary" style="padding:.25rem .6rem;margin-top:.3rem" onclick="hold('${t.id}','release')">Release</button>
+      <button class="btn danger" style="padding:.25rem .6rem" onclick="hold('${t.id}','reject')">Reject</button></div>`).join("") : "None.";
+}
+async function hold(id, v) { await fetch(`/sutradhar/api/holds/${id}/${v}`, { method: "POST" }); holds(); }
+(async () => {
+  const r = await fetch("/sutradhar/api/decisions?limit=15").then((x) => x.json());
+  r.decisions.reverse().forEach((d) => add(d, null, null));
+  holds(); stats();
+})();
+function connect() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/sutradhar/ws");
+  ws.onopen = () => { document.getElementById("dot").className = "dot on"; document.getElementById("conn").textContent = "live"; };
+  ws.onclose = () => { document.getElementById("dot").className = "dot"; document.getElementById("conn").textContent = "reconnecting"; setTimeout(connect, 1500); };
+  ws.onmessage = (m) => {
+    const { kind, data } = JSON.parse(m.data);
+    if (kind === "decision") { add(data.decision, data.txn, data.source); holds(); }
+    if (kind === "txn") holds();
+  };
+}
+connect();
+</script>
+</body></html>

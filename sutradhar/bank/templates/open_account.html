@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Open a savings account{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Open a savings account</div>
+<div class="grid g2">
+  <section class="card">
+    <h1>Open a savings account</h1>
+    <p class="small muted">Takes about three minutes. Identity numbers are stored only as salted hashes in this demo.</p>
+    {% if error == 'username' %}<div class="notice bad">That username is taken or invalid (letters and digits, at least 3).</div>{% endif %}
+    {% if error == 'password' %}<div class="notice bad">Choose a password of at least 8 characters.</div>{% endif %}
+    <form class="form" method="post" action="/open-account" autocomplete="off">
+      <div><label for="full_name">{{ L("Full name (as on PAN)") }}</label><input id="full_name" name="full_name" required></div>
+      <div class="inline">
+        <div><label for="dob">{{ L("Date of birth") }}</label><input id="dob" name="dob" type="date" required></div>
+        <div data-sensitive><label for="pan">{{ L("PAN") }}</label><input id="pan" name="pan" required pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F"></div>
+      </div>
+      <div class="inline">
+        <div data-sensitive><label for="mobile">{{ L("Mobile number") }}</label><input id="mobile" name="mobile" required inputmode="numeric" pattern="[6-9][0-9]{9}"></div>
+        <div><label for="city">{{ L("City") }}</label><input id="city" name="city" required></div>
+      </div>
+      <div class="inline">
+        <div><label for="username">{{ L("Choose a username") }}</label><input id="username" name="username" required></div>
+        <div data-sensitive><label for="password">{{ L("Choose a password") }}</label><input id="password" name="password" type="password" required minlength="8"></div>
+      </div>
+      <label style="font-weight:400"><input type="checkbox" required style="width:auto"> I confirm these details are mine and accept the (fictional) terms.</label>
+      <button class="btn" type="submit" id="open-btn">Open account</button>
+    </form>
+  </section>
+  <aside class="card"><h2>Why we watch sign-ups</h2>
+    <p class="small">Fraud rings open many accounts with synthetic identities. Sutradhar compares how sign-up forms are filled, never what is typed into identity fields, to spot clusters of sign-ups run by the same hidden operator.</p></aside>
+</div>
+{% endblock %}

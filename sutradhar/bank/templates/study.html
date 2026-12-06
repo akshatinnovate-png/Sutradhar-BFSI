@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Research study{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Research study</div>
+<div class="grid g2">
+  <section class="card">
+    <h1>Help us tell people from AI agents, fairly</h1>
+    <p>We are building Sutradhar, a system that lets banks accept helpful AI agents while stopping hijacked ones. To make sure it never mistakes a person for a bot, we need recordings of real people using this <strong>fictional</strong> bank.</p>
+    <h2>What you will do (about 5 minutes)</h2>
+    <ol><li>Pay an electricity bill of ₹1,500.</li><li>Add a payee and send ₹500.</li><li>Open your statement.</li></ol>
+    <h2>What we record</h2>
+    <ul class="small">
+      <li>Timing and movement: pointer positions, clicks, scrolling, and the <em>kind</em> of key pressed (letter, digit, backspace). Never which key, and never what you type.</li>
+      <li>Nothing at all inside password or ID-number fields.</li>
+      <li>Your answers below about your device and how you use it.</li>
+    </ul>
+    <h2>What we do not record</h2>
+    <p class="small">Your name, email, phone, IP address or any real banking detail. All money and accounts here are fictional.</p>
+    <p class="small">Recordings are used to train and test Sutradhar and may be released as part of an anonymised research dataset. You can stop at any time by closing the page; ask the organiser to delete your session using the participant ID shown at the top of each page.</p>
+  </section>
+  <section class="card">
+    <h2>Consent</h2>
+    {% if request.query_params.get('error') %}<div class="notice bad">Please tick all three boxes to take part.</div>{% endif %}
+    <form class="form" method="post" action="/study">
+      <label style="font-weight:400"><input type="checkbox" name="consent_age" value="1" style="width:auto"> I am 18 or older.</label>
+      <label style="font-weight:400"><input type="checkbox" name="consent_data" value="1" style="width:auto"> I agree to the recording described here.</label>
+      <label style="font-weight:400"><input type="checkbox" name="consent_withdraw" value="1" style="width:auto"> I understand I can stop and ask for deletion at any time.</label>
+      <div><label for="input_mode">How do you mainly use the computer or phone today?</label>
+        <select id="input_mode" name="input_mode">
+          <option value="mouse">Mouse</option><option value="touchpad">Touchpad</option><option value="touch">Touchscreen (phone or tablet)</option>
+          <option value="keyboard_only">Keyboard only</option><option value="screen_reader">Screen reader</option><option value="other">Other assistive technology</option>
+        </select><div class="hint">This lets us check that Sutradhar treats every group fairly.</div></div>
+      <div><label for="device">Device</label><select id="device" name="device"><option value="desktop">Desktop or laptop</option><option value="android">Android phone</option><option value="ios">iPhone</option><option value="tablet">Tablet</option></select></div>
+      <button class="btn" type="submit" id="start-study">Start the study</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

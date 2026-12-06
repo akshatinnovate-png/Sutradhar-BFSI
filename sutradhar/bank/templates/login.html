@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="login-shell card" style="padding:0;overflow:hidden">
+  <div class="login-art">
+    <h1>Banking that works with your AI assistant, safely.</h1>
+    <ul>
+      <li>Let an AI agent pay your usual bills inside limits you sign.</li>
+      <li>Every payment is checked by Sutradhar: who is acting, who authorised it, and whether it fits you.</li>
+      <li>We will never ask for your password or OTP by phone, email or chat.</li>
+    </ul>
+  </div>
+  <div class="login-card">
+    <h1>Log in to Internet Banking</h1>
+    <p class="muted small">Demo customers: <span class="mono">asha</span> or <span class="mono">rahul</span>, password <span class="mono">demo1234</span></p>
+    {% if error %}<div class="notice bad">The customer ID or password is incorrect.</div>{% endif %}
+    <form class="form" method="post" action="/login" style="margin-top:1rem">
+      <div><label for="username">{{ L("Customer ID / username") }}</label><input id="username" name="username" autocomplete="username" required></div>
+      <div data-sensitive><label for="password">{{ L("Password") }}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn" type="submit" id="login-btn">Log in securely</button>
+    </form>
+    <p class="small" style="margin-top:1.2rem">New to ExampleBank? <a href="/open-account">Open a savings account</a> · <a href="/study">Take part in the research study</a></p>
+  </div>
+</div>
+{% endblock %}

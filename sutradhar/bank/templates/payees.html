@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Payees{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Payees</div>
+<div class="grid g2">
+  <section class="card">
+    <h1>Saved payees</h1>
+    <table><thead><tr><th>Nickname</th><th>UPI ID</th><th>Registered name</th><th>Category</th><th></th></tr></thead><tbody>
+    {% for p in payees %}
+      <tr><td><strong>{{ p.nickname }}</strong></td><td class="mono">{{ p.vpa }}</td><td>{{ p.registered_name }}</td>
+        <td>{{ MCC_LABELS.get(p.mcc, p.mcc) }}</td><td><a href="/transfer?to={{ p.vpa }}">Pay</a></td></tr>
+    {% endfor %}
+    </tbody></table>
+  </section>
+  <section class="card">
+    <h2>Add a payee</h2>
+    <form class="form" id="add-form">
+      <div><label for="vpa">{{ L("UPI ID") }}</label><input id="vpa" required placeholder="name@bank"></div>
+      <div><button class="btn secondary" type="button" id="lookup">Verify name</button></div>
+      <div id="lookup-res" class="small"></div>
+      <div><label for="nick">{{ L("Nickname") }}</label><input id="nick" required></div>
+      <button class="btn" type="submit" id="add-btn">Add payee</button>
+    </form>
+    <p class="small muted" style="margin-bottom:0">Like RBI's beneficiary name look-up, we show the name registered to the account before you add it.</p>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const res = document.getElementById("lookup-res");
+document.getElementById("lookup").onclick = async () => {
+  try {
+    const r = await api("/api/payees/lookup", { vpa: document.getElementById("vpa").value });
+    res.innerHTML = r.found ? `<div class="notice info">Registered name: <strong>${SutradharUI.esc(r.registered_name)}</strong> · ${SutradharUI.esc(r.category)}</div>` : `<div class="notice bad">No account is registered to this UPI ID.</div>`;
+  } catch (e) { res.textContent = e.message; }
+};
+document.getElementById("add-form").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api("/api/payees", { vpa: document.getElementById("vpa").value, nickname: document.getElementById("nick").value }); location.reload(); }
+  catch (err) { res.innerHTML = `<div class="notice bad">${SutradharUI.esc(err.message)}</div>`; }
+};
+</script>
+{% endblock %}

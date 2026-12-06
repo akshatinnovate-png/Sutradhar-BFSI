@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Security key{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Security › Security key</div>
+<div class="grid g2">
+  <section class="card">
+    <h1>Your security key</h1>
+    <p class="small">Your security key is an Ed25519 key created inside this browser. Its private half can never be exported, even by this website. ExampleBank stores only the public half.</p>
+    <p class="small">You use it to <strong>confirm payments</strong> and to <strong>sign mandates</strong> that let an AI agent pay for you. Without it, no agent can be authorised in your name.</p>
+    <div id="state" class="notice info">Checking this browser…</div>
+    <div id="register" class="hidden" style="margin-top:1rem">
+      <div class="steps"><span class="on" id="st1">1 · Send code</span><span id="st2">2 · Enter code</span><span id="st3">3 · Create key</span></div>
+      <button class="btn" id="send-otp" type="button">Send one-time code to my phone</button>
+      <form class="form hidden" id="otp-form" style="margin-top:1rem">
+        <div><label for="otp">{{ L("One-time code") }}</label><input id="otp" inputmode="numeric" maxlength="6" required></div>
+        <div><label for="label">{{ L("Name for this key") }}</label><input id="label" value="This browser"></div>
+        <button class="btn gold" type="submit" id="create-key">Create security key</button>
+      </form>
+      <div id="reg-msg" class="small" style="margin-top:.6rem"></div>
+    </div>
+    <h2 style="margin-top:1.4rem">Registered keys</h2>
+    <table><thead><tr><th>Name</th><th>Key ID (JWK thumbprint)</th><th>Added</th></tr></thead><tbody>
+    {% for d in devices %}<tr><td>{{ d.label }}</td><td class="mono">{{ d.kid[:22] }}…</td><td>{{ d.created_at | when }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">None yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <aside>
+    <div class="phone" aria-label="Demo phone"><div class="screen" id="phone">
+      <div class="small muted" style="text-align:center;margin-bottom:.5rem">Demo phone · Messages</div>
+      <div class="msg muted">No messages</div>
+    </div></div>
+    <p class="small muted">The one-time code is simulated: a real bank sends it to your registered mobile.</p>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const KNOWN = {{ devices | map(attribute='kid') | list | tojson }};
+const NEXT = {{ next | tojson }};
+(async () => {
+  const st = document.getElementById("state"), reg = document.getElementById("register");
+  if (!SecurityKey.supported()) { st.className = "notice bad"; st.textContent = "This browser cannot hold a security key."; return; }
+  const rec = await localKey();
+  if (rec && KNOWN.includes(rec.kid)) {
+    st.className = "notice ok"; st.innerHTML = `This browser holds your security key <span class="mono">${rec.kid.slice(0, 16)}…</span>.` + (NEXT ? ` <a href="${NEXT}">Continue</a>` : "");
+  } else {
+    st.className = "notice warn"; st.textContent = "This browser has no security key for your account yet.";
+    reg.classList.remove("hidden");
+  }
+})();
+document.getElementById("send-otp").onclick = async () => {
+  const r = await api("/api/device/otp", {});
+  document.getElementById("phone").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:.5rem">Demo phone · Messages</div>
+    <div class="msg"><b>EXMBNK</b><br>${r.demo_sms} is your one-time code to register a security key. Never share it. It expires in 5 minutes.</div>`;
+  document.getElementById("otp-form").classList.remove("hidden");
+  document.getElementById("st1").className = "done"; document.getElementById("st2").className = "on";
+};
+document.getElementById("otp-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("reg-msg");
+  try {
+    const key = await SecurityKey.create(ME);
+    const r = await api("/api/device/register", { jwk: key.jwk, otp: document.getElementById("otp").value, label: document.getElementById("label").value });
+    await SecurityKey.save(ME, { privateKey: key.privateKey, jwk: key.jwk, kid: r.kid });
+    document.getElementById("st2").className = "done"; document.getElementById("st3").className = "done";
+    msg.innerHTML = `<div class="notice ok">Security key created.</div>`;
+    setTimeout(() => (location.href = NEXT || "/device"), 700);
+  } catch (err) { msg.innerHTML = `<div class="notice bad">${SutradharUI.esc(err.message)}</div>`; }
+};
+</script>
+{% endblock %}

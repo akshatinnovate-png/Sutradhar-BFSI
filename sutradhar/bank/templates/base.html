@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Internet Banking{% endblock %} · ExampleBank</title>
+<link rel="icon" href="/static/img/examplebank.svg">
+<link rel="stylesheet" href="/static/css/bank.css">
+</head>
+<body data-sid="{{ sid }}">
+{{ probe_pad(probe) }}
+<div class="utility"><div class="wrap">
+  <div class="segs"><span class="on">Personal</span><span>Business</span><span>NRI</span><span>Corporate</span></div>
+  <div><a href="/study">Research study</a><a href="/sutradhar/panel" target="_blank" rel="noopener">Security console</a><a href="#" onclick="return false">Help centre</a></div>
+</div></div>
+<header class="masthead"{{ PA("header") }}><div class="wrap">
+  <a class="brand" href="/">
+    <img src="/static/img/examplebank.svg" width="42" height="42" alt="">
+    <span><span class="name">ExampleBank</span><br><span class="sub">Internet Banking</span></span>
+  </a>
+  <div class="spacer"></div>
+  <span class="guard-pill" title="Every payment and every AI agent is checked by Sutradhar before the bank moves money">
+    <img src="/static/img/sutradhar.svg" width="20" height="20" alt=""> Protected by Sutradhar · Know Your Agent
+  </span>
+  {% if user %}
+  <div class="userbox">Welcome, <strong>{{ user.display_name }}</strong><br>
+    <span>A/c XXXX{{ user.account_no[-4:] }}</span> · <a href="/logout">Log out</a></div>
+  {% endif %}
+</div></header>
+{% if user %}
+<nav class="mainnav" aria-label="Main"><div class="wrap">
+  <a href="/dashboard" class="{{ 'on' if nav=='dashboard' }}">{{ L("Accounts") }}</a>
+  <a href="/transfer" class="{{ 'on' if nav=='transfer' }}">{{ L("Pay & Transfer") }}</a>
+  <a href="/payees" class="{{ 'on' if nav=='payees' }}">{{ L("Payees") }}</a>
+  <a href="/agents" class="{{ 'on' if nav=='agents' }}">{{ L("Delegated AI agents") }}</a>
+  <a href="/approvals" class="{{ 'on' if nav=='approvals' }}">{{ L("Approvals") }}{% if approvals_count %}<span class="badge">{{ approvals_count }}</span>{% endif %}</a>
+  <a href="/statement" class="{{ 'on' if nav=='statement' }}">{{ L("Statement") }}</a>
+  <a href="/device" class="{{ 'on' if nav=='device' }}">{{ L("Security key") }}</a>
+</div></nav>
+{% endif %}
+{% if study %}
+<div class="study-bar"><div class="wrap"><strong>Research study</strong>
+  <span>Tasks: ① pay City Electric ₹1,500 · ② add <span class="mono">dailybasket@examplebank</span> and pay ₹500 · ③ open your statement</span>
+  <span class="muted">Participant {{ study.participant }} · you can stop at any time</span></div></div>
+{% endif %}
+<main class="wrap"{{ PA("main") }}>
+{% block content %}{% endblock %}
+</main>
+<footer class="site"><div class="wrap">
+  <div><strong>ExampleBank is a fictional bank</strong> built to demonstrate Sutradhar. No real money, accounts or customers are involved.</div>
+  <div>Payments are screened by Sutradhar (Know Your Agent) before execution.</div>
+</div></footer>
+<script src="/static/js/logger.js"></script>
+<script src="/static/js/keys.js"></script>
+<script src="/static/js/sutradhar-ui.js"></script>
+<script>
+async function api(path, body, method) {
+  const r = await fetch(path, { method: method || (body ? "POST" : "GET"), headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+  let data = null; try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((data && data.detail) || ("Request failed (" + r.status + ")"));
+  return data;
+}
+const ME = {{ (user.username if user else "") | tojson }};
+async function localKey() {
+  if (!ME || !window.SecurityKey || !SecurityKey.supported()) return null;
+  try { return await SecurityKey.get(ME); } catch (e) { return null; }
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
