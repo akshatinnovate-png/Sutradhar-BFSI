@@ -39,7 +39,16 @@ async function load() {
       ${a.status !== "revoked" ? `<button class="btn sm danger" onclick="act('${a.kid}','revoke')">Revoke</button>` : ""}
       ${a.status !== "active" ? `<button class="btn sm secondary" onclick="act('${a.kid}','restore')">Restore</button>` : ""}
     </td></tr>`).join("");
+  // On first load, show containment already in force (live events take over after that).
+  const held = r.agents.filter((a) => a.status !== "active" && a.since);
+  if (!seeded && held.length) {
+    evs.innerHTML = held.sort((a, b) => b.since - a.since).map((a) => `<div style="padding:.4rem 0;border-bottom:1px solid var(--line)">
+      <b>${esc(a.name)}</b> · <span class="tag ${a.status}">${a.status}</span><div>${esc(a.reason || "")}</div>
+      <div class="note">${new Date(a.since * 1000).toLocaleTimeString()}</div></div>`).join("");
+  }
+  seeded = true;
 }
+let seeded = false;
 async function act(kid, verb) { await fetch(`/sutradhar/api/agents/${kid}/${verb}`, { method: "POST" }); load(); }
 const evs = document.getElementById("events");
 live((kind, data) => {
@@ -49,6 +58,7 @@ live((kind, data) => {
       <b>${esc(data.agent)}</b> · <span class="tag ${data.status || "quarantined"}">${esc(data.status || "quarantined")}</span><div>${esc(data.reason)}</div>
       <div class="note">${new Date().toLocaleTimeString()}</div></div>`);
   }
+  if (kind === "reset") { evs.innerHTML = '<p class="note">Quarantines and kill-switch actions appear here.</p>'; seeded = false; }
   if (["quarantine", "decision", "reset"].includes(kind)) load();
 });
 load();

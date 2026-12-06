@@ -881,10 +881,11 @@ async def case_data(did: str):
             "amount_sweep": amount_sweep(d), "txn": store.txn(d["txn_id"]) if d.get("txn_id") else None}
 
 
-# What a decision would have been had one fact been different. Model-only: hard cryptographic
-# failures and safety floors are not re-applied, and the page says so.
+# What a decision would have been had one fact been different: the edited features go back through
+# the model, the expert-rule floor (minus the codes the edit removes) and scorer.policy's safety floors.
+# Hard cryptographic failures (C0) are proof, so they get no counterfactuals.
 CF_EDITS = [
-    ("lookalike", 0.0, "the payee were not a lookalike of a trusted payee"),
+    ("lookalike", 0.0, "the payee had not looked like a trusted payee"),
     ("name_mismatch", 0.0, "the payee's registered name matched"),
     ("within_mandate", 1.0, "a signed mandate covered the payment"),
     ("new_payee", 0.0, "the account had paid this payee before"),
@@ -892,9 +893,9 @@ CF_EDITS = [
     ("key_principals_same_payee", 0.0, "the agent key had not paid this payee for other accounts"),
     ("fp_principals_24h", 0.0, "the device had not been used by other accounts"),
     ("onboarding_fp_cluster", 0.0, "no other sign-ups came from this device"),
-    ("agent_quarantined", 0.0, "the agent key were not quarantined"),
-    ("fresh_mandate_high_value", 0.0, "the mandate were not minutes old"),
-    ("payee_added_recent", 0.0, "the payee were not added today"),
+    ("agent_quarantined", 0.0, "the agent key had not been quarantined"),
+    ("fresh_mandate_high_value", 0.0, "the mandate had been signed days earlier"),
+    ("payee_added_recent", 0.0, "the payee had not been added today"),
     ("unusual_hour", 0.0, "the payment came at the account's usual hour"),
 ]
 
@@ -920,33 +921,56 @@ def _p_with_rules(x: dict, codes: list[str]) -> float:
     return max(p, scorer.rules_probability(det)) if det else p
 
 
+def _policy_for(d: dict, p: float, codes: list[str], **over) -> str:
+    """Run the live policy (cost argmin + safety floors) on a what-if version of decision d."""
+    a = d["channels"]["actor"]
+    args = dict(hard=False, codes=[c for c in codes if (c[0] in "MPKI" and scorer.WEIGHTS.get(c, 0) > 0) or c[0] == "A"],
+                channel=d["channel"], kind=d.get("kind", "payment"),
+                actor_class=a.get("class") if d["channel"] == "browser" else "llm_agent",
+                ood=a.get("ood"), prediction_set=a.get("prediction_set"),
+                mandate_ok=d["channels"]["authority"].get("status") == "within_mandate",
+                quarantined=bool((d.get("features") or {}).get("agent_quarantined")),
+                paid_before=bool(d["channels"]["intent"].get("previous_payments")))
+    args.update(over)
+    amount = d["amount_inr"] or (25_000 if d.get("kind") == "onboarding" else 0.0)
+    return scorer.policy(p, amount, **args)[0]
+
+
 def counterfactuals(d: dict) -> list[dict]:
+    """What the decision would have been had one fact been different, through the same model,
+    expert-rule floor and safety floors as the live decision. Hard failures have none."""
     x = dict(d.get("features") or {})
     if not x or not MODELS.ready or any(r.startswith("C0") for r in d["reason_codes"]):
-        return []  # a hard control failed: no change in behaviour or payee alters a block
+        return []
     codes = [r.split(":")[0] for r in d["reason_codes"]]
     base = _p_with_rules(x, codes)
-    amount = d["amount_inr"] or 0.0
     out = []
     edits = list(CF_EDITS) + [(f"m{i}", 0.0, f"mandate clause M{i} had passed") for i in range(1, 9)]
     if d["channel"] == "browser":
         edits.append(("__human", None, "the session had behaved like a typical human"))
     for name, val, text in edits:
-        x2 = dict(x)
+        x2, over = dict(x), {}
         if name == "__human":
-            if (x.get("p_human") or 0) > 0.9:
+            if (x.get("p_human") or 0) > 0.9 and not any(c[0] == "A" for c in codes):
                 continue
             x2.update(p_human=1.0, p_bot=0.0, p_agent=0.0, actor_ood=0.0)
+            over = dict(actor_class="human", ood=None, prediction_set=["human"])
         else:
-            if x.get(name) in (None, val) or (val == 1.0 and x.get(name) == 1.0):
+            if x.get(name) in (None, val):
                 continue
             x2[name] = val
             if name == "within_mandate":
                 x2.update({f"m{i}": 0.0 for i in range(1, 9)}, has_mandate=1.0)
-        p = _p_with_rules(x2, [c for c in codes if c not in CF_CODES.get(name, set())])
-        act = decision_mod.choose(p, amount)[0] if amount else d["cost_optimal_action"]
+                over = dict(mandate_ok=True)
+            if name == "new_payee":
+                over = dict(paid_before=True)
+            if name == "agent_quarantined":
+                over = dict(quarantined=False)
+        kept = [c for c in codes if c not in CF_CODES.get(name, set()) and not (name == "__human" and c[0] == "A")]
+        p = _p_with_rules(x2, kept)
+        act = _policy_for(d, p, kept, **over)
         out.append({"if": text, "feature": name, "p_fraud": round(p, 5), "delta": round(p - base, 5), "action": act,
-                    "changes": act != decision_mod.choose(base, amount)[0] if amount else False})
+                    "changes": act != d["action"]})
     out.sort(key=lambda r: (not r["changes"], -abs(r["delta"])))
     return out[:8]
 

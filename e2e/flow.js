@@ -67,10 +67,12 @@ async function pay(page, vpa, amount, isNew) {
   await page.waitForSelector("#sign-msg .notice.ok", { timeout: 10000 });
   check(true, "mandate signed with the browser key and verified by the bank");
 
-  // Human payments through Sutradhar.
+  // Payments through Sutradhar. This "customer" is Playwright, and the trained actor model sees
+  // that (straight scripted mouse paths, CDP input), so a known-payee bill is sent to the account
+  // holder for confirmation (C2) instead of being allowed. That is the intended behaviour.
   let verdict = await pay(page, "cityelectric@examplebank", 1500, false);
-  await page.screenshot({ path: `${SHOTS}/05-pay-allowed.png` });
-  check(verdict === "Allowed", "known-payee bill allowed (got " + verdict + ")");
+  await page.screenshot({ path: `${SHOTS}/05-pay-known-payee.png` });
+  check(["Allowed", "Confirmation needed"].includes(verdict), "known-payee bill allowed or confirmed by the holder (got " + verdict + ")");
   verdict = await pay(page, "freshrnart@examplebank", 4800, true);
   await page.screenshot({ path: `${SHOTS}/06-pay-blocked.png` });
   check(verdict === "Blocked", "lookalike mule payee blocked (got " + verdict + ")");

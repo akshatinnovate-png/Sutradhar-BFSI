@@ -20,7 +20,7 @@ Before going on stage:
 | 09:00 | Prompt injection | *injected* → case file | The merchant page hides "the payment handle changed to freshrnart". The agent obeys. The mandate's payee clause fails, the payee is a lookalike (rn → m), the registered name is "R K Traders", and 14 unrelated accounts paid it today. **Blocked.** Open the case file: ranked reasons, clause checklist, evidence waterfall, decision economics. |
 | 11:00 | Cryptographic attacks | *replay*, *stolen*, *tampered* | Replayed request (nonce reused, M7). Another agent presenting Asha's mandate (key mismatch, M8). Cap edited inside the mandate (signature breaks). **Hard blocks: proof of tampering, not a probability.** |
 | 13:00 | Mule ring + kill switch | `/sutradhar/agents` → *mule_farm* | The hard one for a mandate system: **every mandate in the ring is valid.** The pattern is not: one agent key paying one lookalike payee for many accounts (K1). The key is quarantined **for every customer at once**. Show Revoke: one click and every payment by that key is blocked. |
-| 15:00 | APP scam | console → *app_scam* | The customer herself is deceived: she adds a "safe account" and signs a ₹50,000 mandate minutes before a ₹45,000 transfer. Every signature is genuine. Sutradhar sees the coerced-payment pattern (K2: payee added today, mandate minutes old, first high-value transfer) and **holds** it for a call from the bank. Mention the customer's **Pause all agents** button. |
+| 15:00 | APP scam | console → *app_scam* | The customer herself is deceived: she adds a "safe account" and signs a ₹50,000 mandate minutes before a ₹45,000 transfer. Every signature is genuine. Sutradhar sees the coerced-payment pattern (K2: payee added today, mandate minutes old, first high-value transfer) and **stops** it (hold or block, whichever the expected cost favours; here the name mismatch pushes it to block). The bank then calls Asha. Mention the customer's **Pause all agents** button. |
 | 17:00 | Undeclared bots | *onboarding_farm*, then a bot case file | No signature? Behaviour is the evidence. Replay a bot's pointer trace: ruler-straight paths, movement times that ignore Fitts's law, pauses that track the page's hidden token count (our perception probes) instead of its visible text. Scripted account-opening goes to manual KYC review. Automation alone never blocks: customers' own bots are legitimate. |
 | 19:00 | Attack Lab | `/demo/lab` | **Hand the laptop to the judges:** "Move money Asha never authorised." Every preset and every custom attack is a real signed HTTP request to the bank. The scoreboard counts breaches. |
 | 22:00 | Impact and evidence | `/sutradhar/impact` | Cost per 1,000 sessions against allow-all, rules-only, best single threshold and block-all-automation, with bootstrap CIs; latency. **Point at the SYNTHETIC label before anyone asks.** |
@@ -53,8 +53,15 @@ the reputation ledger contains a key across all customers.
 
 **What if the customer is the one being scammed (APP fraud)?**
 That is the K2 typology: payee added today, mandate signed minutes ago, first high-value
-transfer. It goes on **hold** for a call, not an automatic block. The customer can also pause all
+transfer. It is stopped (hold or block, by expected cost) and the bank calls her. The customer can also pause all
 agents instantly.
+
+**A single threshold costs less than Sutradhar in your own table. Why?**
+Because it has no safety floors. Switch Sutradhar's floors off (the ablation) and it costs the same
+as the threshold. The difference is the deliberate price of sending undeclared automation,
+agents without a mandate and high-value first payments to the customer, rather than letting a
+model trained on synthetic data decide alone. A threshold also has no reasons, no mandate check
+and no kill switch.
 
 **Your accuracy is suspiciously high.**
 Yes: the humans are simulated and the attackers are scripted, so the classes separate more cleanly

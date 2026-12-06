@@ -22,6 +22,7 @@
     <h2><span>Cost per 1,000 sessions · held-out test set</span><span class="synth">SYNTHETIC</span></h2>
     <p class="note" style="margin-top:0">Same cost matrix for every policy. Lower is better. Bars show 95% bootstrap intervals.</p>
     <div class="cmp" id="cmp"><div class="note" style="grid-column:1/-1">Run <span class="mono">make eval</span> to produce results/results.json.</div></div>
+    <p class="note" id="why" style="margin:.8rem 0 0;padding:.6rem .75rem;background:#f8fafc;border-radius:8px;border-left:3px solid var(--sd-600)"></p>
     <div class="grid g3" style="margin-top:1rem" id="metrics"></div>
     <p class="note" id="prov"></p>
   </div>
@@ -63,6 +64,11 @@ async function load() {
       ${v.lo != null && v.mean <= mx ? `<span class="ci" style="left:${pct(v.lo)}%;width:${Math.max(0.5, pct(v.hi) - pct(v.lo))}%"></span>` : ""}
       ${v.mean > mx ? `<span class="note" style="position:absolute;right:4px;top:1px">off scale →</span>` : ""}</div>
     <div class="mono">${inr(v.mean)}${v.lo != null ? `<div class="note">${inr(v.lo)}–${inr(v.hi)}</div>` : ""}</div>`).join("");
+  const nf = O.ablations && O.ablations.without_safety_floors, bt = cpk.best_threshold, me = cpk.sutradhar;
+  if (nf && bt && me) document.getElementById("why").innerHTML = `<b>Why the best single threshold costs less here:</b> it has no safety floors.
+    Sutradhar with its floors switched off costs <b>${inr(nf.cost_per_1000)}</b> per 1,000, level with the threshold (${inr(bt.mean)}).
+    The difference (${inr(me.mean - nf.cost_per_1000)}) is the deliberate price of sending undeclared automation, uncovered agents and high-value first payments
+    to the customer instead of letting a model trained on synthetic data decide alone. A single threshold also has no reasons, no mandate and no kill switch.`;
   const H = O.headline, m = [
     ["Fraud ROC-AUC", H.roc_auc], ["Fraud PR-AUC", H.pr_auc], ["Actor macro-F1", H.actor_macro_f1],
     ["Unseen-agent fraud recall", H.unseen_recall], ["Hard-mode bot recall", H.hard_mode_recall], ["p95 latency", H.latency_p95_ms != null ? H.latency_p95_ms + " ms" : null]];

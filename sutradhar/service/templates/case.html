@@ -49,7 +49,7 @@
 
     <div class="panel"><h2><span>What would have changed the decision</span><span class="note">counterfactuals</span></h2>
       <table class="t"><thead><tr><th>If…</th><th>p(fraud)</th><th>Action</th></tr></thead><tbody id="cf"><tr><td colspan="3" class="note">Loading…</td></tr></tbody></table>
-      <p class="note">Model-only what-ifs: each row changes one fact and re-scores. Hard cryptographic failures and safety floors are not re-applied here.</p></div>
+      <p class="note">Each row changes one fact and re-runs the model, the expert-rule floor and the safety floors. ← marks a different outcome.</p></div>
   </div>
 
   <div class="grid" style="align-content:start">
@@ -117,6 +117,8 @@ const BG = { allow: "var(--ok-bg)", step_up: "var(--warn-bg)", hold: "var(--hold
   document.getElementById("cf").innerHTML = r.counterfactuals.length ? r.counterfactuals.map((x) => `<tr>
     <td>${esc(x.if)}</td><td class="mono">${(x.p_fraud * 100).toFixed(3)}% <span class="note">(${x.delta >= 0 ? "+" : ""}${(x.delta * 100).toFixed(2)})</span></td>
     <td><span class="tag ${x.action}">${ACTL[x.action]}</span>${x.changes ? " ←" : ""}</td></tr>`).join("")
+    + (r.counterfactuals.every((x) => !x.changes && Math.abs(x.delta) < 1e-4)
+      ? `<tr><td colspan="3" class="note">Robust decision: several independent red flags each hold the expert-rule floor, so removing any one of them leaves the risk, and the action, unchanged.</td></tr>` : "")
     : `<tr><td colspan="3" class="note">${d.reason_codes.some((t) => t.startsWith("C0")) ? "A cryptographic or account-holder control failed: no change to the behaviour or payee would alter this block." : "No single change alters the outcome."}</td></tr>`;
   document.getElementById("sweep").innerHTML = r.amount_sweep.map((s) =>
     `<div style="background:${BG[s.action]};color:${COL[s.action]}"><b>${inr(s.amount)}</b><br>${ACTL[s.action]}</div>`).join("");
