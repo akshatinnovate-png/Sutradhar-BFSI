@@ -19,10 +19,24 @@ Models are trained and evaluated on **SYNTHETIC** data (see [docs/DATA.md](docs/
 
 ## Run it
 
+Needs Python 3.11+ and Node.js 18+. Rust is optional (`make fast` / `python tasks.py fast`).
+
 ```bash
-make setup     # .venv, Python and Node dependencies
+git clone -b claude/magical-brahmagupta-imgy70 https://github.com/akshatinnovate-png/Sutradhar-BFSI.git
+cd Sutradhar-BFSI
+make setup     # .venv, Python and Node dependencies, Playwright's Chromium
 make run       # http://localhost:8000  (seeds the demo world on first start)
 make fast      # optional: build the Rust hot path into the venv
+```
+
+**No `make` (Windows):** `tasks.py` has the same targets.
+
+```powershell
+py tasks.py setup
+py tasks.py run        # then open http://localhost:8000/pitch
+py tasks.py test
+py tasks.py e2e        # with `run` going in another terminal
+py tasks.py models     # rebuild dataset, retrain, evaluate
 ```
 
 | URL | What it is |
