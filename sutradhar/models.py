@@ -31,6 +31,12 @@ def actor_matrix(feats: list[dict]) -> np.ndarray:
     return np.array([[np.nan if f.get(k) is None else float(f[k]) for k in actor_mod.FEATURES] for f in feats], dtype=float)
 
 
+
+def _model_text(path: Path) -> str:
+    """LightGBM model text with LF line endings: LightGBM cannot parse a CRLF copy
+    (e.g. one Git for Windows rewrote on checkout)."""
+    return path.read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+
 class QuantileRanker:
     """Per-feature empirical CDF; missing values map to -0.5 so absence is its own region."""
 
@@ -88,8 +94,8 @@ class Models:
         import lightgbm as lgb
         meta = json.loads((self.path / "meta.json").read_text(encoding="utf-8"))
         self.meta = meta
-        self.actor = lgb.Booster(model_file=str(self.path / "actor.txt"))
-        self.fusion = lgb.Booster(model_file=str(self.path / "fusion.txt"))
+        self.actor = lgb.Booster(model_str=_model_text(self.path / "actor.txt"))
+        self.fusion = lgb.Booster(model_str=_model_text(self.path / "fusion.txt"))
         self.iso_x = np.asarray(meta["isotonic"]["x"], float)
         self.iso_y = np.asarray(meta["isotonic"]["y"], float)
         self.qhat = float(meta["conformal"]["qhat"])

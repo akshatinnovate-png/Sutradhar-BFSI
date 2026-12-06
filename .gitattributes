@@ -1,0 +1,11 @@
+# Keep line endings as committed on every OS (Git for Windows otherwise rewrites
+# them to CRLF, which LightGBM cannot parse and which changes data file bytes).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+models/** -text
+data/** -text
+*.png binary
+*.onnx binary
+*.npy binary
+*.gz binary
