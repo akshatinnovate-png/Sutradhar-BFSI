@@ -43,5 +43,10 @@
     root.querySelectorAll(".sd-check").forEach((el) => { el.className = "sd-check pending"; el.querySelector(".q").textContent = "Checking…"; });
     root.querySelector(".sd-result").innerHTML = "";
   }
-  window.SutradharUI = { render, pending, reasonsHTML, ACT, CLS, esc, gaugeColour };
+  // Non-ASCII characters in a payee handle are shown highlighted with their code point (homoglyphs).
+  function reveal(text) {
+    return Array.from(String(text || "")).map((ch) => ch.charCodeAt(0) < 128 ? esc(ch)
+      : `<mark title="U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}" style="background:#fde68a;border-radius:3px;padding:0 2px">${esc(ch)}<sub>U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}</sub></mark>`).join("");
+  }
+  window.SutradharUI = { render, pending, reasonsHTML, ACT, CLS, esc, gaugeColour, reveal };
 })();

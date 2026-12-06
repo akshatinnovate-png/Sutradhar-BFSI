@@ -2,6 +2,11 @@
 {% block title %}Delegated AI agents{% endblock %}
 {% block content %}
 <div class="crumbs">Home › Delegated AI agents</div>
+<div class="card" id="pause-card" style="margin-bottom:1rem;display:flex;align-items:center;gap:1rem;{{ 'border-color:#f1b8b2;background:#fff7f6' if paused }}">
+  <div style="flex:1"><strong id="pause-title">{{ 'All AI agents are paused on your account' if paused else 'Emergency stop for AI agents' }}</strong>
+    <div class="small muted">{{ 'No agent can make any payment until you resume. Your mandates are kept.' if paused else 'Think an agent is misbehaving, or someone is pressuring you? Pause every agent instantly. You can resume at any time.' }}</div></div>
+  <button class="btn {{ 'secondary' if paused else 'danger' }}" id="pause-btn" type="button" data-paused="{{ 1 if paused else 0 }}">{{ 'Resume agents' if paused else 'Pause all agents' }}</button>
+</div>
 <div class="grid">
   <section class="card">
     <h1>Agents that can pay for you</h1>
@@ -82,6 +87,11 @@
 {% endblock %}
 {% block scripts %}
 <script>
+document.getElementById("pause-btn").onclick = async (e) => {
+  const paused = e.target.dataset.paused !== "1";
+  await api("/api/agents/pause", { paused });
+  location.reload();
+};
 const KNOWN = {{ devices | map(attribute='kid') | list | tojson }};
 let AGENT = null, PREPARED = null;
 function show(n) {

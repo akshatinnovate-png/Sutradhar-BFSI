@@ -1,0 +1,76 @@
+{% extends "service_base.html" %}
+{% block title %}Impact{% endblock %}
+{% block head %}
+<style>
+.cmp { display: grid; grid-template-columns: 190px 1fr 120px; gap: .45rem .8rem; align-items: center; font-size: .85rem; }
+.cmp .b { height: 18px; border-radius: 5px; background: #cbd5e1; position: relative; }
+.cmp .b.me { background: var(--sd-600); }
+.cmp .ci { position: absolute; top: 7px; height: 4px; z-index: 1; background: rgba(0,0,0,.35); border-radius: 2px; }
+.mix { display: flex; height: 22px; border-radius: 6px; overflow: hidden; }
+.mix div { height: 100%; }
+</style>
+{% endblock %}
+{% block body %}
+<div class="grid g4" style="margin-bottom:1rem">
+  <div class="kpi"><div class="l">Expected loss avoided · live</div><div class="v" id="k-saved">–</div><div class="s">vs allowing everything, by Sutradhar's own calibrated risk</div></div>
+  <div class="kpi"><div class="l">Held or blocked · live</div><div class="v" id="k-int">–</div><div class="s" id="k-int-s"></div></div>
+  <div class="kpi"><div class="l">Decisions · live</div><div class="v" id="k-n">–</div><div class="s" id="k-fr"></div></div>
+  <div class="kpi"><div class="l">Decision latency · live</div><div class="v" id="k-lat">–</div><div class="s" id="k-lat-s"></div></div>
+</div>
+<div class="grid g12">
+  <div class="panel">
+    <h2><span>Cost per 1,000 sessions · held-out test set</span><span class="synth">SYNTHETIC</span></h2>
+    <p class="note" style="margin-top:0">Same cost matrix for every policy. Lower is better. Bars show 95% bootstrap intervals.</p>
+    <div class="cmp" id="cmp"><div class="note" style="grid-column:1/-1">Run <span class="mono">make eval</span> to produce results/results.json.</div></div>
+    <div class="grid g3" style="margin-top:1rem" id="metrics"></div>
+    <p class="note" id="prov"></p>
+  </div>
+  <div class="grid" style="align-content:start">
+    <div class="panel"><h2>Live action mix</h2><div class="mix" id="mix"></div><div class="note" id="mix-l" style="margin-top:.4rem"></div></div>
+    <div class="panel"><h2>Who is paying · live</h2><div id="cls" class="small"></div></div>
+    <div class="panel"><h2>Agent keys</h2><div id="ag" class="small"></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+const C = { allow: "#0f7b4f", step_up: "#d97706", hold: "#7a4bc9", block: "#b42318" };
+const NAMES = { sutradhar: "Sutradhar", allow_all: "Allow everything", rules_only: "Rules only (no model)", best_threshold: "Best single threshold",
+  block_undeclared_bots: "Block all automation", actor_only: "Behaviour only", authority_only: "Mandate check only" };
+async function load() {
+  const r = await (await fetch("/sutradhar/api/impact")).json(), L = r.live;
+  document.getElementById("k-saved").textContent = inr(L.expected_cost_saved_inr);
+  document.getElementById("k-int").textContent = inr(L.amount_intercepted_inr);
+  document.getElementById("k-int-s").textContent = `${(L.by_action.hold || 0) + (L.by_action.block || 0)} payments`;
+  document.getElementById("k-n").textContent = L.decisions;
+  document.getElementById("k-fr").textContent = `${L.low_risk_friction} low-risk sessions given friction`;
+  document.getElementById("k-lat").textContent = L.latency_p50_ms != null ? `${L.latency_p50_ms} ms` : "–";
+  document.getElementById("k-lat-s").textContent = L.latency_p95_ms != null ? `p95 ${L.latency_p95_ms} ms · model ${L.model}` : "";
+  const tot = Object.values(L.by_action).reduce((a, b) => a + b, 0) || 1;
+  document.getElementById("mix").innerHTML = Object.entries(L.by_action).map(([a, n]) => `<div title="${a}" style="width:${100 * n / tot}%;background:${C[a]}"></div>`).join("");
+  document.getElementById("mix-l").innerHTML = Object.entries(L.by_action).map(([a, n]) => `<span style="color:${C[a]}">■</span> ${ACTL[a]} ${n}`).join(" &nbsp; ");
+  document.getElementById("cls").innerHTML = Object.entries(L.by_class).map(([c, n]) => `<div>${esc(c.replace("_", " "))}: <b>${n}</b></div>`).join("") || "<span class='note'>None yet.</span>";
+  document.getElementById("ag").innerHTML = L.agents.map((a) => `<div>${esc(a.name)} <span class="tag ${a.status}">${a.status}</span></div>`).join("");
+  const O = r.offline;
+  if (!O) return;
+  const cpk = O.headline.cost_per_1000, sorted = Object.entries(cpk).sort((a, b) => a[1].mean - b[1].mean);
+  // Scale to the second-worst policy's upper bound; anything beyond is drawn as off-scale.
+  const mx = (sorted.length > 1 ? (sorted[sorted.length - 2][1].hi ?? sorted[sorted.length - 2][1].mean) : sorted[0][1].mean) * 1.15;
+  const pct = (v) => Math.min(100, 100 * v / mx);
+  document.getElementById("cmp").innerHTML = sorted.map(([k, v]) => `
+    <div>${esc(NAMES[k] || k)}</div><div style="position:relative;height:18px">
+      <div class="b ${k === "sutradhar" ? "me" : ""}" style="width:${pct(v.mean)}%;${v.mean > mx ? "background:repeating-linear-gradient(90deg,#cbd5e1 0 12px,#e2e8f0 12px 16px)" : ""}"></div>
+      ${v.lo != null && v.mean <= mx ? `<span class="ci" style="left:${pct(v.lo)}%;width:${Math.max(0.5, pct(v.hi) - pct(v.lo))}%"></span>` : ""}
+      ${v.mean > mx ? `<span class="note" style="position:absolute;right:4px;top:1px">off scale →</span>` : ""}</div>
+    <div class="mono">${inr(v.mean)}${v.lo != null ? `<div class="note">${inr(v.lo)}–${inr(v.hi)}</div>` : ""}</div>`).join("");
+  const H = O.headline, m = [
+    ["Fraud ROC-AUC", H.roc_auc], ["Fraud PR-AUC", H.pr_auc], ["Actor macro-F1", H.actor_macro_f1],
+    ["Unseen-agent fraud recall", H.unseen_recall], ["Hard-mode bot recall", H.hard_mode_recall], ["p95 latency", H.latency_p95_ms != null ? H.latency_p95_ms + " ms" : null]];
+  document.getElementById("metrics").innerHTML = m.map(([l, v]) => `<div class="kpi" style="padding:.6rem .7rem"><div class="l">${l}</div>
+    <div class="v" style="font-size:1.25rem">${v == null ? "–" : typeof v === "object" ? `${v.mean.toFixed(3)}<span class="note"> [${v.lo.toFixed(3)}, ${v.hi.toFixed(3)}]</span>` : v}</div></div>`).join("");
+  document.getElementById("prov").textContent = O.provenance_banner;
+}
+live((kind) => { if (["decision", "txn", "quarantine", "reset"].includes(kind)) load(); });
+load();
+</script>
+{% endblock %}

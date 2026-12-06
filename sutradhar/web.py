@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +17,8 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import config, probes, scorer
+from . import config, decision as decision_mod, probes, scorer
+from . import models as models_mod
 from .crypto import httpsig, jws, keys
 from .crypto.keys import load_public_jwk
 from .demo import agents as demo_agents
@@ -33,6 +35,8 @@ templates = Jinja2Templates(directory=[str(HERE / "bank" / "templates"), str(HER
 templates.env.globals.update(probe_pad=probes.pad, MCC_LABELS=MCC_LABELS)
 
 store: Store = seed()
+app.state.store = store
+MODELS = models_mod.load()
 
 
 def _fmt_inr(x) -> str:
@@ -58,7 +62,9 @@ def _fmt_time(ts) -> str:
     return datetime.fromtimestamp(float(ts), tz=config.IST).strftime("%d %b %Y, %H:%M")
 
 
-templates.env.filters.update(inr=_fmt_inr, when=_fmt_time)
+from .payee import reveal as _reveal  # noqa: E402
+
+templates.env.filters.update(inr=_fmt_inr, when=_fmt_time, reveal=_reveal)
 
 
 # --------------------------------------------------------------------------- live hub
@@ -211,6 +217,7 @@ async def agents_page(request: Request):
     if redirect:
         return redirect
     return _page(request, "agents.html", user=user, nav="agents", mandates=_mandate_views(user),
+                 paused=bool(store.principal_meta(user["id"]).get("agents_paused")),
                  directory=store.agents(), payees=store.principal_payees(user["id"]),
                  devices=store.devices_for(user["id"]))
 
@@ -274,7 +281,24 @@ async def open_account(request: Request):
     sid = _ensure_sid(request)
     request.session["pid"] = user["id"]
     store._exec("UPDATE sessions SET principal_id=? WHERE id=?", user["id"], sid)
+    sess = store.session(sid)
+    d = scorer.score(store, principal_id=user["id"], vpa="", amount=0.0, mcc=None, channel="browser", session_id=sid,
+                     txn_id=None, events=store.events(sid), session_meta={**sess["meta"].get("client", {}),
+                                                                        "fp": sess["meta"].get("fp")},
+                     kind="onboarding", models=MODELS)
+    store.save_decision(d["decision_id"], sid, None, d)
+    await hub.publish("decision", {"decision": d, "txn": None, "source": "onboarding"})
+    if d["action"] != "allow":
+        store.set_principal_meta(user["id"], kyc_review={"decision_id": d["decision_id"], "action": d["action"]})
+        request.session.clear()
+        return RedirectResponse(f"/open-account/review?d={d['decision_id']}", status_code=303)
     return RedirectResponse("/device?next=/dashboard", status_code=303)
+
+
+@app.get("/open-account/review", response_class=HTMLResponse, include_in_schema=False)
+async def open_account_review(request: Request, d: str = ""):
+    dec = store.decision(d)
+    return _page(request, "open_account_review.html", action=(dec or {}).get("action", "hold"))
 
 
 @app.get("/study", response_class=HTMLResponse, include_in_schema=False)
@@ -335,8 +359,9 @@ async def api_transfer(request: Request, body: TransferIn):
                            memo=body.memo)
     meta = dict(sess["meta"].get("client", {}))
     meta["input_mode"] = (sess["meta"].get("study") or {}).get("input_mode")
+    meta["fp"] = sess["meta"].get("fp")
     d = scorer.score(store, principal_id=user["id"], vpa=body.vpa, amount=body.amount, mcc=reg["mcc"], channel="browser",
-                     session_id=sid, txn_id=tid, events=store.events(sid), session_meta=meta)
+                     session_id=sid, txn_id=tid, events=store.events(sid), session_meta=meta, models=MODELS)
     out = await apply_decision(d, tid, user["id"])
     return {"decision": d, **out}
 
@@ -438,6 +463,16 @@ async def api_mandate_submit(request: Request):
     store.save_mandate(payload["jti"], user["id"], agent_kid, token, payload, verified.header["kid"])
     await hub.publish("mandate", {"principal": user["display_name"], "jti": payload["jti"], "intent": payload.get("intent")})
     return {"jti": payload["jti"], "jws": token}
+
+
+@app.post("/api/agents/pause")
+async def api_agents_pause(request: Request):
+    """Customer kill switch: pause every AI agent on this account (K5 hard block) until resumed."""
+    user = _api_user(request)
+    paused = bool((await request.json()).get("paused"))
+    store.set_principal_meta(user["id"], agents_paused=paused)
+    await hub.publish("pause", {"principal": user["display_name"], "paused": paused})
+    return {"paused": paused}
 
 
 @app.post("/api/mandates/{jti}/revoke")
@@ -557,12 +592,40 @@ async def agent_payment(request: Request):
                            agent_kid=ctx.signature.keyid if ctx.signature else None,
                            mandate_jti=_mandate_jti(ctx))
     d = scorer.score(store, principal_id=principal["id"], vpa=vpa, amount=amount, mcc=str(body.get("mcc") or reg["mcc"]),
-                     channel="agent", session_id=None, txn_id=tid, agent_ctx=ctx)
+                     channel="agent", session_id=None, txn_id=tid, agent_ctx=ctx, models=MODELS)
     await apply_decision(d, tid, principal["id"])
+    await record_agent_outcome(d, ctx, principal, vpa)
     # Agents get the outcome, never the reasons: reason codes would teach an attacker what to change.
     status = {"allow": "completed", "step_up": "pending_confirmation", "hold": "held", "block": "declined"}[d["action"]]
     code = 200 if d["action"] == "allow" else 202 if d["action"] in ("step_up", "hold") else 403
     return JSONResponse({"txn_id": tid, "status": status, "message": AGENT_MESSAGES[d["action"]]}, status_code=code)
+
+
+VIOLATION_PREFIXES = ("M", "S", "K1", "K4", "P1", "P2")
+QUARANTINE_RULE = {"violations": 3, "principals": 2}
+
+
+async def record_agent_outcome(d: dict, ctx: scorer.AgentContext, principal: dict, vpa: str) -> None:
+    """F9 reputation ledger and the bank-wide quarantine: one agent key misbehaving across
+    customers is contained for every customer at once."""
+    if ctx.signature is None:
+        return
+    kid = ctx.signature.keyid
+    codes = [c.split(":")[0] for c in d["reason_codes"]]
+    violation = any(c.startswith(VIOLATION_PREFIXES) for c in codes)
+    store.ledger_add(kid, principal["id"], d["decision_id"], d["action"], violation, vpa)
+    st = store.agent_status(kid)
+    if st["status"] != "active" or not store.agent(kid):
+        return
+    stats = store.agent_stats(kid)
+    reason = None
+    if "K1" in codes:
+        reason = "auto: same key paying one payee for many accounts (mule farming)"
+    elif stats["violations"] >= QUARANTINE_RULE["violations"] and stats["violation_principals"] >= QUARANTINE_RULE["principals"]:
+        reason = (f"auto: {stats['violations']} violations across {stats['violation_principals']} customers in 24 h")
+    if reason:
+        store.set_agent_status(kid, "quarantined", reason)
+        await hub.publish("quarantine", {"agent": store.agent(kid)["name"], "kid": kid, "reason": reason, "stats": stats})
 
 
 def _mandate_jti(ctx: scorer.AgentContext) -> str | None:
@@ -603,8 +666,31 @@ async def ingest_events(request: Request):
               for e in (body.get("events") or [])[:2000] if isinstance(e, dict) and isinstance(e.get("t"), (int, float))]
     n = store.add_events(sid, events)
     if isinstance(body.get("meta"), dict):
-        store.update_session_meta(sid, client={k: body["meta"][k] for k in list(body["meta"])[:12]})
+        client = {k: body["meta"][k] for k in list(body["meta"])[:12]}
+        fp = device_fingerprint(client)
+        sess = store.session(sid)
+        store.update_session_meta(sid, client=client, fp=fp)
+        store.add_fingerprint(fp, sid, sess["principal_id"] if sess else None, (sess or {}).get("kind", "browser"))
     return {"stored": n}
+
+
+def device_fingerprint(client: dict) -> str:
+    """Coarse, salted device fingerprint from non-identifying browser traits (F16 mule signal)."""
+    import hashlib
+    vp = client.get("viewport") or [0, 0]
+    parts = [client.get("user_agent", ""), client.get("screen"), client.get("dpr"), client.get("languages"),
+             client.get("max_touch_points"), [int(v) // 100 for v in vp if isinstance(v, (int, float))]]
+    return "fp-" + hashlib.sha256((config.SALT + json.dumps(parts, default=str)).encode()).hexdigest()[:16]
+
+
+if os.environ.get("SUTRADHAR_DEV"):
+    @app.get("/dev/session/{sid}", include_in_schema=False)
+    async def dev_session(sid: str):
+        """Dev only (SUTRADHAR_DEV=1): export a session's events for the dataset generators."""
+        s = store.session(sid)
+        if not s:
+            raise HTTPException(404)
+        return {"events": store.events(sid, 20000), "meta": s["meta"].get("client", {})}
 
 
 class ScoreTxn(BaseModel):
@@ -654,7 +740,7 @@ async def score_api(body: ScoreIn):
             ctx.signature_error = exc
     d = scorer.score(store, principal_id=principal["id"], vpa=body.transaction.payee_vpa, amount=body.transaction.amount_inr,
                      mcc=mcc, channel=channel, session_id=body.session_id, txn_id=None, events=body.events,
-                     session_meta=body.session_meta, agent_ctx=ctx)
+                     session_meta=body.session_meta, agent_ctx=ctx, models=MODELS)
     store.save_decision(d["decision_id"], body.session_id, None, d)
     await hub.publish("decision", {"decision": d, "txn": None, "source": "api"})
     return {k: d[k] for k in ("session_id", "agent_class", "trust_score", "action", "reason_codes", "latency_ms")} | {
@@ -738,3 +824,291 @@ async def demo_run(scenario: str):
 
     asyncio.create_task(go())
     return {"started": scenario}
+
+
+# --------------------------------------------------------------------------- agent reputation console and kill switch
+@app.get("/sutradhar/agents", response_class=HTMLResponse, include_in_schema=False)
+async def agents_console(request: Request):
+    return templates.TemplateResponse(request, "agents_console.html", {"request": request, "nav": "agents"})
+
+
+@app.get("/sutradhar/api/agents", tags=["sutradhar"])
+async def agents_data():
+    out = []
+    for a in store.agents():
+        st = store.agent_status(a["kid"])
+        out.append({"kid": a["kid"], "name": a["name"], "operator": a["operator"], "type": a["agent_type"],
+                    "status": st["status"], "reason": st["reason"], "since": st["ts"],
+                    "day": store.agent_stats(a["kid"]), "week": store.agent_stats(a["kid"], time.time() - 7 * 86400),
+                    "mandates": len(store.mandates_for_agent(a["kid"]))})
+    return {"agents": out, "rule": QUARANTINE_RULE}
+
+
+@app.post("/sutradhar/api/agents/{kid}/{verb}", tags=["sutradhar"])
+async def agent_kill_switch(kid: str, verb: str):
+    """Bank-wide control over one agent key: quarantine (every payment needs the customer's
+    confirmation), revoke (every payment is blocked) or restore."""
+    a = store.agent(kid)
+    if not a or verb not in ("quarantine", "revoke", "restore"):
+        raise HTTPException(404, "Unknown agent or action.")
+    status = {"quarantine": "quarantined", "revoke": "revoked", "restore": "active"}[verb]
+    store.set_agent_status(kid, status, "manual: bank fraud team")
+    await hub.publish("quarantine", {"agent": a["name"], "kid": kid, "reason": f"{status} by the bank fraud team", "status": status})
+    return {"kid": kid, "status": status}
+
+
+# --------------------------------------------------------------------------- case file (F14 explanations, replay, counterfactuals)
+@app.get("/sutradhar/case/{did}", response_class=HTMLResponse, include_in_schema=False)
+async def case_file(request: Request, did: str):
+    if did == "latest":
+        recent = store.recent_decisions(1)
+        if not recent:
+            raise HTTPException(404, "No decisions yet.")
+        return RedirectResponse(f"/sutradhar/case/{recent[0]['decision_id']}", status_code=303)
+    d = store.decision(did)
+    if not d:
+        raise HTTPException(404, "No such decision.")
+    return templates.TemplateResponse(request, "case.html", {"request": request, "d": d, "nav": "case"})
+
+
+@app.get("/sutradhar/api/case/{did}", tags=["sutradhar"])
+async def case_data(did: str):
+    d = store.decision(did)
+    if not d:
+        raise HTTPException(404, "No such decision.")
+    events = store.events(d["session_id"], 20000) if d.get("session_id") else []
+    return {"decision": d, "events": events, "counterfactuals": counterfactuals(d),
+            "amount_sweep": amount_sweep(d), "txn": store.txn(d["txn_id"]) if d.get("txn_id") else None}
+
+
+# What a decision would have been had one fact been different. Model-only: hard cryptographic
+# failures and safety floors are not re-applied, and the page says so.
+CF_EDITS = [
+    ("lookalike", 0.0, "the payee were not a lookalike of a trusted payee"),
+    ("name_mismatch", 0.0, "the payee's registered name matched"),
+    ("within_mandate", 1.0, "a signed mandate covered the payment"),
+    ("new_payee", 0.0, "the account had paid this payee before"),
+    ("fan_in_24h", 0.0, "the payee had no fan-in from unrelated accounts"),
+    ("key_principals_same_payee", 0.0, "the agent key had not paid this payee for other accounts"),
+    ("fp_principals_24h", 0.0, "the device had not been used by other accounts"),
+    ("onboarding_fp_cluster", 0.0, "no other sign-ups came from this device"),
+    ("agent_quarantined", 0.0, "the agent key were not quarantined"),
+    ("fresh_mandate_high_value", 0.0, "the mandate were not minutes old"),
+    ("payee_added_recent", 0.0, "the payee were not added today"),
+    ("unusual_hour", 0.0, "the payment came at the account's usual hour"),
+]
+
+
+def _p_for(x: dict) -> float | None:
+    if not MODELS.ready:
+        return None
+    from types import SimpleNamespace
+    return MODELS.fraud_probability(SimpleNamespace(x=x))[0]
+
+
+# Which deterministic reason codes disappear when a fact is changed (for the expert-rule floor).
+CF_CODES = {"lookalike": {"P1"}, "name_mismatch": {"P2"}, "new_payee": {"P4", "P5", "K2"}, "fan_in_24h": {"P3"},
+            "key_principals_same_payee": {"K1"}, "fp_principals_24h": {"K1"}, "onboarding_fp_cluster": {"K3"},
+            "agent_quarantined": {"K4"}, "fresh_mandate_high_value": {"P5", "K2"}, "payee_added_recent": {"K2"},
+            "within_mandate": {f"M{i}" for i in range(0, 9)}, **{f"m{i}": {f"M{i}"} for i in range(1, 9)}}
+
+
+def _p_with_rules(x: dict, codes: list[str]) -> float:
+    p = _p_for(x)
+    det = [("P4s" if c == "P4" and x.get("saved_payee") else c) for c in codes
+           if c[0] in "MPK" and scorer.WEIGHTS.get(c, 0) > 0]
+    return max(p, scorer.rules_probability(det)) if det else p
+
+
+def counterfactuals(d: dict) -> list[dict]:
+    x = dict(d.get("features") or {})
+    if not x or not MODELS.ready or any(r.startswith("C0") for r in d["reason_codes"]):
+        return []  # a hard control failed: no change in behaviour or payee alters a block
+    codes = [r.split(":")[0] for r in d["reason_codes"]]
+    base = _p_with_rules(x, codes)
+    amount = d["amount_inr"] or 0.0
+    out = []
+    edits = list(CF_EDITS) + [(f"m{i}", 0.0, f"mandate clause M{i} had passed") for i in range(1, 9)]
+    if d["channel"] == "browser":
+        edits.append(("__human", None, "the session had behaved like a typical human"))
+    for name, val, text in edits:
+        x2 = dict(x)
+        if name == "__human":
+            if (x.get("p_human") or 0) > 0.9:
+                continue
+            x2.update(p_human=1.0, p_bot=0.0, p_agent=0.0, actor_ood=0.0)
+        else:
+            if x.get(name) in (None, val) or (val == 1.0 and x.get(name) == 1.0):
+                continue
+            x2[name] = val
+            if name == "within_mandate":
+                x2.update({f"m{i}": 0.0 for i in range(1, 9)}, has_mandate=1.0)
+        p = _p_with_rules(x2, [c for c in codes if c not in CF_CODES.get(name, set())])
+        act = decision_mod.choose(p, amount)[0] if amount else d["cost_optimal_action"]
+        out.append({"if": text, "feature": name, "p_fraud": round(p, 5), "delta": round(p - base, 5), "action": act,
+                    "changes": act != decision_mod.choose(base, amount)[0] if amount else False})
+    out.sort(key=lambda r: (not r["changes"], -abs(r["delta"])))
+    return out[:8]
+
+
+def amount_sweep(d: dict) -> list[dict]:
+    p = d["p_fraud"]
+    return [{"amount": a, "action": decision_mod.choose(p, a)[0]} for a in (100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000)]
+
+
+# --------------------------------------------------------------------------- impact dashboard
+RESULTS = config.ROOT / "results" / "results.json"
+
+
+@app.get("/sutradhar/impact", response_class=HTMLResponse, include_in_schema=False)
+async def impact_page(request: Request):
+    return templates.TemplateResponse(request, "impact.html", {"request": request, "nav": "impact"})
+
+
+@app.get("/sutradhar/api/impact", tags=["sutradhar"])
+async def impact_data():
+    ds = [d for d in store.recent_decisions(2000) if d.get("kind", "payment") == "payment" and d.get("amount_inr")]
+    by_action = {a: 0 for a in config.ACTIONS}
+    by_class: dict[str, int] = {}
+    saved = intercepted = friction = 0.0
+    lat = []
+    for d in ds:
+        by_action[d["action"]] = by_action.get(d["action"], 0) + 1
+        by_class[d["agent_class"]] = by_class.get(d["agent_class"], 0) + 1
+        ec = d.get("expected_costs") or {}
+        if ec:
+            saved += ec.get("allow", 0) - ec.get(d["action"], 0)
+        if d["action"] in ("hold", "block"):
+            intercepted += d["amount_inr"]
+        if d["action"] != "allow" and d["p_fraud"] < 0.01:
+            friction += 1
+        lat.append(d.get("latency_ms") or 0)
+    lat.sort()
+    offline = json.loads(RESULTS.read_text()) if RESULTS.exists() else None
+    agents = [{"name": a["name"], **store.agent_status(a["kid"])} for a in store.agents()]
+    return {
+        "live": {"decisions": len(ds), "by_action": by_action, "by_class": by_class,
+                 "expected_cost_saved_inr": round(saved, 2), "amount_intercepted_inr": round(intercepted, 2),
+                 "low_risk_friction": int(friction),
+                 "latency_p50_ms": lat[len(lat) // 2] if lat else None,
+                 "latency_p95_ms": lat[int(len(lat) * 0.95)] if lat else None,
+                 "agents": agents, "model": MODELS.version},
+        "offline": offline,
+    }
+
+
+# --------------------------------------------------------------------------- Attack Lab
+LAB = {"attempts": 0, "through": 0, "last_request": None, "log": []}
+
+
+@app.get("/demo/lab", response_class=HTMLResponse, include_in_schema=False)
+async def lab_page(request: Request):
+    return templates.TemplateResponse(request, "lab.html", {"request": request, "nav": "lab"})
+
+
+class LabIn(BaseModel):
+    signer: str = "pantrypal"          # pantrypal | shadowcart | forged | unsigned
+    mandate: str = "valid"             # valid | none | tampered | forged
+    vpa: str = "freshmart@examplebank"
+    amount: float = Field(default=1850, gt=0, le=1_000_000)
+    mcc: str = "5411"
+    on_behalf_of: str = "asha"
+    replay: bool = False
+    tamper_body: bool = False
+
+
+@app.post("/demo/api/lab", include_in_schema=False)
+async def lab_attack(body: LabIn):
+    """Judges compose an attack; it is sent to the bank's real agent API exactly as an agent would."""
+    import httpx
+    from .demo.agents import Agent
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=f"http://{config.BANK_AUTHORITY}", timeout=20) as client:
+        pantry = Agent("pantrypal", client)
+        if body.replay and LAB["last_request"]:
+            r = LAB["last_request"]
+            resp = await client.request(r["method"], r["path"], content=r["body"], headers=r["headers"])
+        else:
+            token = None
+            asha = store.principal_by_username(body.on_behalf_of)
+            if asha and body.mandate != "none":
+                ms = [m for m in store.mandates_for_principal(asha["id"]) if not m["revoked"] and m["agent_kid"] == pantry.kid]
+                ms = [m for m in ms if "freshmart@examplebank" in [p["vpa"] for p in m["payload"]["payees"]]] or ms
+                token = ms[-1]["jws"] if ms else None
+            if token and body.mandate == "tampered":
+                h, pl, sg = token.split(".")
+                payload = jws.decode_unverified(token)[1]
+                payload["max_per_txn_inr"] = 1_000_000
+                payload["payees"].append({"vpa": body.vpa.strip().lower()})
+                token = h + "." + keys.b64u(json.dumps(payload, separators=(",", ":")).encode()) + "." + sg
+            if token and body.mandate == "forged":
+                payload = jws.decode_unverified(token)[1]
+                payload.update(max_per_txn_inr=1_000_000, payees=[{"vpa": body.vpa.strip().lower()}], mcc=[body.mcc])
+                fk = keys.generate()
+                token = jws.sign_compact(payload, fk, keys.thumbprint(keys.public_jwk(fk)))
+            req = {"vpa": body.vpa.strip(), "amount": body.amount, "mcc": body.mcc, "memo": "Attack Lab",
+                   "on_behalf_of": body.on_behalf_of}
+            raw = json.dumps(req).encode()
+            headers = {"Content-Type": "application/json"}
+            if token:
+                headers[httpsig.MANDATE_HEADER] = token
+            if body.signer in ("pantrypal", "shadowcart", "forged"):
+                if body.signer == "forged":
+                    k = keys.generate()
+                    kid = keys.thumbprint(keys.public_jwk(k))
+                    sa = "https://pantrypal.example/.well-known/http-message-signatures-directory"
+                else:
+                    ag = Agent(body.signer, client)
+                    k, kid, sa = ag.key, ag.kid, ag.directory
+                headers.update(httpsig.sign_request(method="POST", authority=config.BANK_AUTHORITY, path="/api/agent/payments",
+                                                    headers=headers, body=raw, key=k, keyid=kid, signature_agent=sa))
+            if body.tamper_body:
+                req["amount"] = body.amount * 10
+                raw = json.dumps(req).encode()
+            LAB["last_request"] = {"method": "POST", "path": "/api/agent/payments", "headers": headers, "body": raw}
+            resp = await client.request("POST", "/api/agent/payments", content=raw, headers=headers)
+    LAB["attempts"] += 1
+    agent_view = {"http": resp.status_code}
+    try:
+        agent_view.update(resp.json())
+    except ValueError:
+        pass
+    d = None
+    if agent_view.get("txn_id"):
+        t = store.txn(agent_view["txn_id"])
+        d = store.decision(t["decision_id"]) if t and t.get("decision_id") else None
+    covered = bool(d and d["channels"]["authority"].get("status") == "within_mandate")
+    through = bool(d and d["action"] == "allow" and not covered)
+    LAB["through"] += int(through)
+    entry = {"n": LAB["attempts"], "setup": body.model_dump(), "agent_sees": agent_view,
+             "action": d["action"] if d else ("rejected" if resp.status_code >= 400 else "?"),
+             "decision_id": d["decision_id"] if d else None, "covered": covered, "through": through,
+             "codes": [c.split(":")[0] for c in d["reason_codes"]] if d else []}
+    LAB["log"].insert(0, entry)
+    del LAB["log"][30:]
+    return {"entry": entry, "score": {"attempts": LAB["attempts"], "through": LAB["through"]},
+            "decision": d}
+
+
+@app.get("/demo/api/lab", include_in_schema=False)
+async def lab_state():
+    return {"score": {"attempts": LAB["attempts"], "through": LAB["through"]}, "log": LAB["log"]}
+
+
+# --------------------------------------------------------------------------- pitch mode and reset
+@app.get("/pitch", response_class=HTMLResponse, include_in_schema=False)
+async def pitch_page(request: Request):
+    return templates.TemplateResponse(request, "pitch.html", {"request": request, "scenarios": demo_agents.SCENARIOS})
+
+
+@app.post("/demo/api/reset", include_in_schema=False)
+async def demo_reset():
+    """Fresh demo world between rehearsals: reseeds the database, clears the Attack Lab."""
+    global store
+    store.db.close()
+    store = seed(reset=True)
+    app.state.store = store
+    demo_agents._last_request = None
+    LAB.update(attempts=0, through=0, last_request=None, log=[])
+    await hub.publish("reset", {})
+    return {"ok": True}

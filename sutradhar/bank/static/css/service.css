@@ -1,0 +1,39 @@
+/* Sutradhar service pages (fraud-team console, case files, Attack Lab, pitch). Builds on bank.css tokens. */
+body.svc { background: #f4f4fb; }
+.svc-top { background: var(--sd-900); color: #c7d2fe; position: sticky; top: 0; z-index: 20; }
+.svc-top .wrap { display: flex; align-items: center; gap: 1rem; padding: .55rem 1.2rem; }
+.svc-top strong { color: #fff; font-size: 1.05rem; }
+.svc-top nav { display: flex; gap: .2rem; margin-left: 1rem; flex-wrap: wrap; }
+.svc-top nav a { color: #c7d2fe; padding: .35rem .7rem; border-radius: 7px; font-size: .85rem; }
+.svc-top nav a:hover { background: rgba(255,255,255,.08); text-decoration: none; }
+.svc-top nav a.on { background: var(--sd-600); color: #fff; }
+.svc-top .right { margin-left: auto; font-size: .78rem; display: flex; gap: .8rem; align-items: center; }
+.synth { background: #fde68a; color: #713f12; font-weight: 700; font-size: .7rem; letter-spacing: .6px; padding: .15rem .45rem; border-radius: 5px; }
+.svc-main { padding: 1rem 1.2rem 2rem; max-width: 1400px; margin: 0 auto; }
+.grid { display: grid; gap: 1rem; } .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); } .g12 { grid-template-columns: 1.25fr 1fr; }
+@media (max-width: 1000px) { .g2, .g3, .g4, .g12 { grid-template-columns: 1fr; } }
+.kpi { background: #fff; border: 1px solid #e3e4fb; border-radius: 12px; padding: .9rem 1rem; box-shadow: var(--shadow); }
+.kpi .v { font-size: 1.7rem; font-weight: 750; color: var(--navy-800); font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: .78rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: .5px; }
+.kpi .s { font-size: .78rem; color: var(--ink-2); margin-top: .2rem; }
+.panel { background: #fff; border: 1px solid #e3e4fb; border-radius: 12px; padding: 1rem 1.1rem; box-shadow: var(--shadow); }
+.panel h2 { font-size: 1rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.tag { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 650; }
+.tag.allow, .tag.active { background: var(--ok-bg); color: var(--ok); }
+.tag.step_up, .tag.quarantined { background: var(--warn-bg); color: var(--warn); }
+.tag.hold { background: var(--hold-bg); color: var(--hold); }
+.tag.block, .tag.revoked, .tag.rejected { background: var(--bad-bg); color: var(--bad); }
+table.t { width: 100%; border-collapse: collapse; font-size: .85rem; }
+table.t th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); border-bottom: 1px solid var(--line); padding: .4rem .5rem; }
+table.t td { border-bottom: 1px solid #eef1f5; padding: .45rem .5rem; vertical-align: top; }
+.wf { display: grid; grid-template-columns: 210px 1fr 60px; gap: .25rem .6rem; align-items: center; font-size: .8rem; }
+.wf .bar { height: 14px; position: relative; background: #f1f2f8; border-radius: 4px; }
+.wf .bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.wf .bar .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #9aa3b8; }
+.clause { display: flex; gap: .5rem; padding: .3rem 0; border-bottom: 1px dashed #eceef5; font-size: .85rem; }
+.clause .ok { color: var(--ok); font-weight: 700; } .clause .no { color: var(--bad); font-weight: 700; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.note { font-size: .78rem; color: var(--ink-3); }
+.btn.sm { padding: .3rem .6rem; font-size: .78rem; }
+.flash { animation: flash 1.2s ease; } @keyframes flash { from { background: #fff7c2; } to { background: transparent; } }

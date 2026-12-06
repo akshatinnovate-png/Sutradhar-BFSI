@@ -26,6 +26,8 @@ pre { white-space: pre-wrap; font-size: .75rem; background: #f6f7fb; padding: .5
 <body class="{{ 'compact' if compact }}">
 <div class="sdbar"><div class="wrap"><img src="/static/img/sutradhar.svg" width="30" height="30" alt="">
   <div><strong>Sutradhar</strong> <span class="small">Know Your Agent · live decisions</span></div>
+  {% if not compact %}<nav style="display:flex;gap:.8rem;margin-left:1rem;font-size:.85rem"><a style="color:#c7d2fe" href="/sutradhar/case/latest">Case files</a>
+    <a style="color:#c7d2fe" href="/sutradhar/agents">Agent keys</a><a style="color:#c7d2fe" href="/sutradhar/impact">Impact</a><a style="color:#c7d2fe" href="/demo/lab">Attack Lab</a></nav>{% endif %}
   <span class="live"><span class="dot" id="dot"></span><span id="conn">connecting</span></span></div></div>
 <div class="layout">
   <div><div id="feed"><div class="empty">Waiting for the first payment…</div></div></div>
@@ -34,7 +36,8 @@ pre { white-space: pre-wrap; font-size: .75rem; background: #f6f7fb; padding: .5
     <div class="card" style="margin-bottom:1rem"><h2>Analyst queue <span class="small muted">held payments</span></h2><div id="holds" class="small muted">None.</div></div>
     <div class="card small"><h2>Reason code families</h2>
       <p><b>S</b> agent signature (RFC 9421) · <b>M</b> mandate clause · <b>P</b> payee lineage · <b>I</b> principal profile · <b>A</b> automation artefacts · <b>V</b> verified good evidence · <b>C</b> cost decision</p>
-      <p class="muted">Model: interim additive log-odds (monotone). Replaced by the calibrated LightGBM once the dataset is built.</p></div>
+      <p><b>K</b> cross-account typology (mule farming, APP scam, synthetic onboarding, quarantined or paused agents) · <b>U</b> uncertainty</p>
+      <p class="muted">Model: calibrated LightGBM fusion with monotone constraints and an expert-rule floor, trained on <b>SYNTHETIC</b> data. Without trained models the interim additive rules run.</p></div>
   </aside>
 </div>
 <script src="/static/js/sutradhar-ui.js"></script>
@@ -48,14 +51,15 @@ function bar(label, lo) {
 function card(d, txn, src) {
   const who = d.channel === "agent"
     ? `<b>${U.esc((d.channels.authority.agent || {}).name || "Unsigned agent")}</b> for ${U.esc(d.principal || "?")}`
-    : `<b>${U.esc(d.principal || "?")}</b> in a browser session`;
+    : `<b>${U.esc(d.principal || "New applicant")}</b> in a browser session`;
   return `<div class="dcard" id="${d.decision_id}">
     <div class="dtop"><div class="gauge" style="--v:${d.trust_score};--gc:${U.gaugeColour(d.trust_score)}"><span>${d.trust_score}</span></div>
-      <div class="who">${who}<div class="small">₹${Number(d.amount_inr).toLocaleString("en-IN")} → <span class="mono">${U.esc(d.payee)}</span></div>
+      <div class="who">${who}<div class="small">${d.kind === "onboarding" ? "Account opening application" : `₹${Number(d.amount_inr).toLocaleString("en-IN")} → <span class="mono">${U.reveal(d.payee)}</span>`}</div>
       <div class="small muted">${U.CLS[d.agent_class] || d.agent_class} · ${d.latency_ms} ms · ${new Date(d.ts * 1000).toLocaleTimeString()}${src ? " · via " + src : ""}</div></div>
       <span class="chip ${d.action}">${U.ACT[d.action]}</span></div>
     <div class="bars">${bar("Actor", d.channels.actor.log_odds)}${bar("Authority", d.channels.authority.log_odds)}${bar("Intent", d.channels.intent.log_odds)}</div>
     ${U.reasonsHTML(d.reason_codes)}
+    <a class="small" href="/sutradhar/case/${d.decision_id}" target="_blank" style="float:right;margin-top:.45rem">Case file →</a>
     <details style="margin-top:.4rem"><summary>Evidence</summary><pre>${U.esc(JSON.stringify({ channels: d.channels, expected_costs: d.expected_costs, thresholds: d.thresholds, p_fraud: d.p_fraud }, null, 2))}</pre></details>
   </div>`;
 }
@@ -91,6 +95,12 @@ function connect() {
     const { kind, data } = JSON.parse(m.data);
     if (kind === "decision") { add(data.decision, data.txn, data.source); holds(); }
     if (kind === "txn") holds();
+    if (kind === "quarantine") {
+      if (feed.querySelector(".empty")) feed.innerHTML = "";
+      feed.insertAdjacentHTML("afterbegin", `<div class="dcard" style="border:2px solid var(--warn);background:var(--warn-bg)">
+        <b>Agent key ${U.esc(data.status || "quarantined")}: ${U.esc(data.agent)}</b><div class="small">${U.esc(data.reason)}. Applies to every customer immediately.</div></div>`);
+    }
+    if (kind === "reset") { feed.innerHTML = '<div class="empty">Demo world reset. Waiting for the first payment…</div>'; Object.keys(counts).forEach((k) => counts[k] = 0); lat = []; stats(); holds(); }
   };
 }
 connect();

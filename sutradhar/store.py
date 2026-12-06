@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS events (session_id TEXT, seq INTEGER, body TEXT);
 CREATE INDEX IF NOT EXISTS ev_session ON events(session_id, seq);
 CREATE TABLE IF NOT EXISTS decisions (
   id TEXT PRIMARY KEY, session_id TEXT, txn_id TEXT, body TEXT, created_at REAL);
+CREATE TABLE IF NOT EXISTS agent_ledger (
+  agent_kid TEXT, principal_id TEXT, decision_id TEXT, action TEXT, violation INTEGER, payee_hash TEXT, ts REAL);
+CREATE INDEX IF NOT EXISTS ledger_kid ON agent_ledger(agent_kid, ts);
+CREATE TABLE IF NOT EXISTS agent_status (agent_kid TEXT PRIMARY KEY, status TEXT, reason TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS fingerprints (fp TEXT, session_id TEXT, principal_id TEXT, kind TEXT, ts REAL);
+CREATE INDEX IF NOT EXISTS fp_idx ON fingerprints(fp, ts);
 CREATE TABLE IF NOT EXISTS approvals (
   id TEXT PRIMARY KEY, txn_id TEXT, principal_id TEXT, challenge TEXT, status TEXT,
   created_at REAL, resolved_at REAL);
@@ -312,3 +318,59 @@ class Store:
     def held_txns(self) -> list[dict]:
         return self._all("SELECT t.*, p.display_name FROM transactions t JOIN principals p ON p.id=t.principal_id "
                          "WHERE t.status='held' ORDER BY t.created_at DESC")
+
+
+    # -- reputation ledger (F9), kill switch, fingerprints (F16) ----------------
+    def ledger_add(self, agent_kid, principal_id, decision_id, action, violation, vpa, ts=None):
+        from .payee import hash_id
+        self._exec("INSERT INTO agent_ledger VALUES (?,?,?,?,?,?,?)", agent_kid, principal_id, decision_id, action,
+                   int(violation), hash_id(vpa), ts or time.time())
+
+    def agent_stats(self, agent_kid, since=None):
+        since = since or time.time() - 86400
+        r = self._one("SELECT COUNT(*) n, SUM(action='block') blocks, SUM(violation) violations, "
+                      "COUNT(DISTINCT principal_id) principals, "
+                      "COUNT(DISTINCT CASE WHEN violation=1 THEN principal_id END) violation_principals "
+                      "FROM agent_ledger WHERE agent_kid=? AND ts>=?", agent_kid, since)
+        r = {k: int(v or 0) for k, v in r.items()}
+        r["violation_rate"] = round(r["violations"] / r["n"], 3) if r["n"] else 0.0
+        return r
+
+    def key_principals_same_payee(self, agent_kid, vpa, since, exclude_principal):
+        from .payee import hash_id
+        r = self._one("SELECT COUNT(DISTINCT principal_id) n FROM agent_ledger WHERE agent_kid=? AND payee_hash=? "
+                      "AND ts>=? AND principal_id != ?", agent_kid, hash_id(vpa), since, exclude_principal)
+        return int(r["n"]) if r else 0
+
+    def agent_status(self, agent_kid):
+        r = self._one("SELECT * FROM agent_status WHERE agent_kid=?", agent_kid)
+        return r or {"agent_kid": agent_kid, "status": "active", "reason": None, "ts": None}
+
+    def set_agent_status(self, agent_kid, status, reason=""):
+        self._exec("INSERT OR REPLACE INTO agent_status VALUES (?,?,?,?)", agent_kid, status, reason, time.time())
+
+    def add_fingerprint(self, fp, session_id, principal_id, kind, ts=None):
+        self._exec("INSERT INTO fingerprints VALUES (?,?,?,?,?)", fp, session_id, principal_id, kind, ts or time.time())
+
+    def fp_principals(self, fp, since, exclude_principal, kind=None):
+        q = "SELECT COUNT(DISTINCT principal_id) n FROM fingerprints WHERE fp=? AND ts>=? AND principal_id != ?"
+        args = [fp, since, exclude_principal or ""]
+        if kind:
+            q += " AND kind=?"
+            args.append(kind)
+        r = self._one(q, *args)
+        return int(r["n"]) if r else 0
+
+    def fp_sessions(self, fp, since, kind):
+        r = self._one("SELECT COUNT(DISTINCT session_id) n FROM fingerprints WHERE fp=? AND ts>=? AND kind=?", fp, since, kind)
+        return int(r["n"]) if r else 0
+
+    def set_principal_meta(self, pid, **changes):
+        p = self.principal(pid)
+        meta = json.loads(p["meta"] or "{}")
+        meta.update(changes)
+        self._exec("UPDATE principals SET meta=? WHERE id=?", json.dumps(meta), pid)
+
+    def principal_meta(self, pid):
+        p = self.principal(pid)
+        return json.loads(p["meta"] or "{}") if p else {}

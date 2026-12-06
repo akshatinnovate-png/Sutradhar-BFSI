@@ -11,7 +11,9 @@ from sutradhar.demo import agents
 EXPECTED = {
     "honest": ("allow", "completed"),
     "injected": ("block", "declined"),
-    "overcap": ("step_up", "pending_confirmation"),
+    # A mandate breach to a well-known payee: the customer confirms or the bank reviews, depending on
+    # the trained model's probability. Never allowed, never blocked outright.
+    "overcap": (("step_up", "pending_confirmation"), ("hold", "held")),
     "replay": ("block", "declined"),
     "stolen": ("block", "declined"),
     "tampered": ("block", "declined"),
@@ -40,8 +42,9 @@ def scenario_results():
 @pytest.mark.parametrize("scenario", list(EXPECTED))
 def test_agent_scenarios(scenario_results, scenario):
     d, logs = scenario_results[scenario]
-    action, status = EXPECTED[scenario]
-    assert d["action"] == action, d["reason_codes"]
+    options = EXPECTED[scenario] if isinstance(EXPECTED[scenario][0], tuple) else (EXPECTED[scenario],)
+    assert d["action"] in [a for a, _ in options], d["reason_codes"]
+    status = dict(options)[d["action"]]
     assert any(status in t for lvl, t in logs if lvl == "result")
     assert d["reason_codes"] and d["reason_codes"][-1][0] == "C" or any(r.startswith("C") for r in d["reason_codes"])
 
@@ -69,7 +72,16 @@ def _login(client, user="asha"):
     assert r.status_code == 303 and r.headers["location"] == "/dashboard"
 
 
-def _human_events(sid, n=6):
+def _human_events(sid, seed=3):
+    """A simulated human session (gen.sim): mouse paths with minimum-jerk curvature, Fitts timing."""
+    import random
+    from sutradhar.gen import sim
+    st = sim.make("human", random.Random(seed), "payment")
+    evs = st["events"] + [{"t": st["events"][-1]["t"] + 50, "type": "click", "is_trusted": True, "key": "SECRET", "value": "1234"}]
+    return {"session_id": sid, "events": evs, "meta": {"user_agent": "Mozilla/5.0", "webdriver": False}}
+
+
+def _line_events(sid, n=6):
     evs, t = [], 1_700_000_000_000
     for i in range(n):
         for j in range(8):

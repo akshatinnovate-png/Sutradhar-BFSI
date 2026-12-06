@@ -25,10 +25,13 @@ NEUTRAL_WORDS = (
 ).split()
 
 
+PAD_CHOICES = [0, 0, 150, 600, 1500]
+
+
 def choose() -> dict:
     r = secrets.SystemRandom()
     return {
-        "pad_words": r.choice([0, 0, 150, 600]),
+        "pad": r.random() < 0.85,          # padding re-sized after every action (see probes.js)
         "split_labels": r.random() < 0.5,
         "attr_noise": r.random() < 0.5,
         "seed": r.randrange(1 << 30),
@@ -40,11 +43,15 @@ def none() -> dict:
 
 
 def pad(probe: dict | None) -> Markup:
-    if not probe or not probe.get("pad_words"):
+    """A visually hidden, aria-hidden block. With probe["pad"], probes.js re-sizes it after every
+    action so dom_tokens varies within a page independently of what anyone sees or hears."""
+    if not probe or not (probe.get("pad") or probe.get("pad_words")):
         return Markup("")
     rng = random.Random(probe["seed"])
-    words = " ".join(rng.choice(NEUTRAL_WORDS) for _ in range(probe["pad_words"]))
-    return Markup(f'<div class="probe-pad" aria-hidden="true">{escape(words)}</div>')
+    n = probe.get("pad_words") or rng.choice(PAD_CHOICES)
+    words = " ".join(rng.choice(NEUTRAL_WORDS) for _ in range(n))
+    live = f' data-probe-live="1" data-lex="{" ".join(NEUTRAL_WORDS)}"' if probe.get("pad") else ""
+    return Markup(f'<div class="probe-pad" aria-hidden="true" id="probe-pad"{live}>{escape(words)}</div>')
 
 
 def label(probe: dict | None, text: str) -> Markup:

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sutradhar · {% block title %}{% endblock %}</title><link rel="icon" href="/static/img/sutradhar.svg">
+<link rel="stylesheet" href="/static/css/bank.css"><link rel="stylesheet" href="/static/css/service.css">
+{% block head %}{% endblock %}</head>
+<body class="svc">
+{% if not request.query_params.get('embed') %}
+<div class="svc-top"><div class="wrap"><img src="/static/img/sutradhar.svg" width="28" height="28" alt="">
+  <div><strong>Sutradhar</strong> <span class="small">Know Your Agent</span></div>
+  <nav>
+    <a href="/sutradhar/panel" class="{{ 'on' if nav == 'console' }}">Live console</a>
+    <a href="/sutradhar/case/latest" class="{{ 'on' if nav == 'case' }}">Case files</a>
+    <a href="/sutradhar/agents" class="{{ 'on' if nav == 'agents' }}">Agent keys</a>
+    <a href="/sutradhar/impact" class="{{ 'on' if nav == 'impact' }}">Impact</a>
+    <a href="/demo/lab" class="{{ 'on' if nav == 'lab' }}">Attack Lab</a>
+    <a href="/demo">Live demo</a>
+  </nav>
+  <div class="right"><span class="synth" title="Models are trained and evaluated on simulated humans and scripted bot/agent runs">SYNTHETIC DATA</span>
+    <span>ExampleBank (fictional)</span></div>
+</div></div>
+{% endif %}
+<main class="svc-main">{% block body %}{% endblock %}</main>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const inr = (x) => "₹" + Number(x || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+const ACTL = { allow: "Allow", step_up: "Step-up", hold: "Hold", block: "Block" };
+function live(handler) {
+  (function connect() {
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/sutradhar/ws");
+    ws.onmessage = (m) => { const { kind, data } = JSON.parse(m.data); handler(kind, data); };
+    ws.onclose = () => setTimeout(connect, 1500);
+  })();
+}
+</script>
+{% block script %}{% endblock %}
+</body></html>

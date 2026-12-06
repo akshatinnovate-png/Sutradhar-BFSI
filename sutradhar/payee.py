@@ -37,6 +37,17 @@ def split_vpa(vpa: str) -> tuple[str, str]:
     return local, handle
 
 
+def reveal(text: str) -> str:
+    """Make non-ASCII characters visible to an analyst: 'frеshmart' -> 'fr[е U+0435 CYRILLIC SMALL LETTER IE]shmart'."""
+    out = []
+    for ch in text or "":
+        if ord(ch) < 128:
+            out.append(ch)
+        else:
+            out.append(f"[{ch} U+{ord(ch):04X} {unicodedata.name(ch, 'UNKNOWN')}]")
+    return "".join(out)
+
+
 def lookalike_of(vpa: str, trusted: list[str]) -> tuple[str, float] | None:
     """Return (trusted_vpa, similarity) if vpa imitates one of the trusted payees."""
     target = vpa.strip().lower()

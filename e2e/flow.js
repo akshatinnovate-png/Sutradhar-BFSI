@@ -117,6 +117,38 @@ async function pay(page, vpa, amount, isNew) {
   await bp.screenshot({ path: `${SHOTS}/10-bot-stepup.png` });
   check(botVerdict === "Confirmation needed", "default Playwright session stepped up as automation (got " + botVerdict + ")");
 
+  // The bot session's case file replays its pointer trace and names the automation evidence.
+  const cf = await ctx.newPage();
+  await cf.setViewportSize({ width: 1440, height: 900 });
+  await cf.goto(BASE + "/sutradhar/case/latest");
+  await cf.waitForSelector("#wf .bar, #wf .note");
+  check(await cf.locator("#replay").isVisible(), "case file shows a session replay for the browser session");
+  await cf.click("#play");
+  await cf.waitForTimeout(1200);
+  await cf.screenshot({ path: `${SHOTS}/11-case-file.png`, fullPage: true });
+
+  // Attack Lab: a judge's attacks never move unauthorised money.
+  await cf.goto(BASE + "/demo/lab");
+  for (const preset of ["Forge PantryPal's key", "Edit the cap inside the mandate", "Homoglyph payee", "Replay the last request"]) {
+    await cf.click(`text=${preset}`);
+    await cf.waitForTimeout(700);
+  }
+  check((await cf.locator("#through").innerText()) === "0", "Attack Lab: no breach in four attacks");
+  await cf.screenshot({ path: `${SHOTS}/12-attack-lab.png` });
+
+  // Customer emergency stop: pausing agents blocks the honest agent too.
+  await page.goto(BASE + "/agents");
+  await page.click("#pause-btn");
+  await page.waitForSelector("text=All AI agents are paused");
+  await fetch(BASE + "/demo/api/run/honest", { method: "POST" });
+  await cf.goto(BASE + "/sutradhar/agents");
+  await cf.waitForTimeout(1500);
+  const last = await (await fetch(BASE + "/sutradhar/api/decisions?limit=1")).json();
+  check(last.decisions[0].reason_codes.some((r) => r.startsWith("K5")), "paused account: agent payment blocked with K5");
+  await page.click("#pause-btn");
+  await cf.goto(BASE + "/pitch");
+  await cf.screenshot({ path: `${SHOTS}/13-pitch.png` });
+
   await browser.close();
   console.log("e2e passed");
 })().catch((e) => { console.error(e); process.exit(1); });

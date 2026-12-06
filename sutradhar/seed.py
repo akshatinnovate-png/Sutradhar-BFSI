@@ -22,6 +22,10 @@ PAYEES = [
     ("quickmeds@examplebank", "QuickMeds Pharmacy", "5912"),
     # A mule account whose handle imitates FreshMart.
     ("freshrnart@examplebank", "R K Traders", "5411"),
+    # A homoglyph of FreshMart: the 'е' is Cyrillic (U+0435). Used in the Attack Lab.
+    ("fr\u0435shmart@examplebank", "Fresh Mart Traders", "5411"),
+    # The "safe account" an impersonation (APP) scammer asks the victim to move money to.
+    ("rbi-safevault@examplebank", "Suresh Kumar", "6012"),
 ]
 
 AGENTS = [

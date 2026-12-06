@@ -6,6 +6,8 @@ has a deterministic reason code that names its clause.
 """
 from __future__ import annotations
 
+from .payee import reveal
+
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -116,7 +118,7 @@ class CompiledMandate:
         clause("M6", self.nbf <= now < self.exp,
                f"mandate is valid {self.nbf:%d %b %Y} to {self.exp:%d %b %Y}, not now")
         vpa_n = vpa.strip().lower()
-        clause("M2", vpa_n in self.payees, f"payee {vpa_n} is not in the mandate's payee list")
+        clause("M2", vpa_n in self.payees, f"payee {reveal(vpa_n)} is not in the mandate's payee list")
         clause("M1", amount <= self.max_per_txn,
                f"{_inr(amount)} exceeds the mandate's {_inr(self.max_per_txn)} per-transaction cap")
         window_start = now - timedelta(days=self.rolling_days)

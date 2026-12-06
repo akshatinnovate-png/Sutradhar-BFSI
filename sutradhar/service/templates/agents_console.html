@@ -1,0 +1,56 @@
+{% extends "service_base.html" %}
+{% block title %}Agent keys{% endblock %}
+{% block body %}
+<div class="grid g12">
+  <div class="panel">
+    <h2><span>Agent key directory · bank-wide reputation</span><span class="note">refreshes live</span></h2>
+    <p class="note" style="margin-top:0">Every AI agent signs its requests with a registered key (RFC 9421). Sutradhar keeps a ledger per key across
+      <b>all</b> customers, so one compromised agent is contained everywhere at once, not one complaint at a time.</p>
+    <table class="t"><thead><tr><th>Agent</th><th>Status</th><th>24 h</th><th>7 days</th><th>Mandates</th><th>Kill switch</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="note">Loading…</td></tr></tbody></table>
+  </div>
+  <div class="panel">
+    <h2>Containment events</h2>
+    <div id="events" class="small"><p class="note">Quarantines and kill-switch actions appear here.</p></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:1rem 0">
+    <h2>Rules</h2>
+    <ul class="small" style="padding-left:1.1rem;margin:0">
+      <li><b>Auto-quarantine</b> when a key commits <span id="rv">3</span> violations across <span id="rp">2</span> customers in 24 h, or pays one payee for many accounts (K1).</li>
+      <li><b>Quarantined:</b> every payment by that key needs the customer's own confirmation (K4 → step-up).</li>
+      <li><b>Revoked:</b> every payment by that key is blocked (K4, hard).</li>
+      <li><b>Customer pause:</b> any customer can pause all agents on their account from internet banking (K5, hard).</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+async function load() {
+  const r = await (await fetch("/sutradhar/api/agents")).json();
+  document.getElementById("rv").textContent = r.rule.violations; document.getElementById("rp").textContent = r.rule.principals;
+  document.getElementById("rows").innerHTML = r.agents.map((a) => `<tr>
+    <td><b>${esc(a.name)}</b><div class="note">${esc(a.operator)}</div><div class="note mono">${esc(a.kid.slice(0, 16))}…</div></td>
+    <td><span class="tag ${a.status}">${a.status}</span>${a.reason ? `<div class="note">${esc(a.reason)}</div>` : ""}</td>
+    <td>${a.day.n} payments<div class="note">${a.day.violations} violations · ${a.day.principals} customers</div></td>
+    <td>${a.week.n} payments<div class="note">${a.week.blocks} blocked</div></td>
+    <td>${a.mandates}</td>
+    <td style="white-space:nowrap">
+      ${a.status !== "quarantined" ? `<button class="btn sm secondary" onclick="act('${a.kid}','quarantine')">Quarantine</button>` : ""}
+      ${a.status !== "revoked" ? `<button class="btn sm danger" onclick="act('${a.kid}','revoke')">Revoke</button>` : ""}
+      ${a.status !== "active" ? `<button class="btn sm secondary" onclick="act('${a.kid}','restore')">Restore</button>` : ""}
+    </td></tr>`).join("");
+}
+async function act(kid, verb) { await fetch(`/sutradhar/api/agents/${kid}/${verb}`, { method: "POST" }); load(); }
+const evs = document.getElementById("events");
+live((kind, data) => {
+  if (kind === "quarantine") {
+    if (evs.querySelector(".note")) evs.innerHTML = "";
+    evs.insertAdjacentHTML("afterbegin", `<div class="flash" style="padding:.4rem 0;border-bottom:1px solid var(--line)">
+      <b>${esc(data.agent)}</b> · <span class="tag ${data.status || "quarantined"}">${esc(data.status || "quarantined")}</span><div>${esc(data.reason)}</div>
+      <div class="note">${new Date().toLocaleTimeString()}</div></div>`);
+  }
+  if (["quarantine", "decision", "reset"].includes(kind)) load();
+});
+load();
+</script>
+{% endblock %}
