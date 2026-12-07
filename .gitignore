@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+var/
+node_modules/
+e2e/*.png
+.pytest_cache/
+*.egg-info/
+fastpath/target/
+data/streams/real/*.jsonl
+results/*.png

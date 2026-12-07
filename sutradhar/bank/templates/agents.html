@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Delegated AI agents{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Delegated AI agents</div>
+<div class="card" id="pause-card" style="margin-bottom:1rem;display:flex;align-items:center;gap:1rem;{{ 'border-color:#f1b8b2;background:#fff7f6' if paused }}">
+  <div style="flex:1"><strong id="pause-title">{{ 'All AI agents are paused on your account' if paused else 'Emergency stop for AI agents' }}</strong>
+    <div class="small muted">{{ 'No agent can make any payment until you resume. Your mandates are kept.' if paused else 'Think an agent is misbehaving, or someone is pressuring you? Pause every agent instantly. You can resume at any time.' }}</div></div>
+  <button class="btn {{ 'secondary' if paused else 'danger' }}" id="pause-btn" type="button" data-paused="{{ 1 if paused else 0 }}">{{ 'Resume agents' if paused else 'Pause all agents' }}</button>
+</div>
+<div class="grid">
+  <section class="card">
+    <h1>Agents that can pay for you</h1>
+    <p class="small muted">Each agent acts only under a <strong>mandate</strong>: a permission slip you sign with your security key. It names the agent's key, the payees, the limits and an expiry. If anyone changes a single character, the signature breaks.</p>
+    <table><thead><tr><th>Agent</th><th>Instruction</th><th>Payees</th><th>Limits</th><th>Valid until</th><th>Used</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for m in mandates %}
+      <tr>
+        <td class="nw"><strong>{{ m.agent.name if m.agent else 'Unknown' }}</strong><div class="small muted">{{ m.agent.operator if m.agent }}</div></td>
+        <td class="small">“{{ m.payload.intent }}”</td>
+        <td class="small mono">{% for p in m.payload.payees %}{{ p.vpa }}<br>{% endfor %}</td>
+        <td class="small nw">{{ m.payload.max_per_txn_inr | rs }} per payment<br>{{ m.payload.max_rolling_inr.amount | rs }} per {{ m.payload.max_rolling_inr.window_days }} days<br>{{ m.payload.max_txn_per_day }} a day · {% for c in m.payload.mcc %}{{ MCC_LABELS.get(c, c) }}{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td class="small nw">{{ m.exp_ts | day }}</td>
+        <td class="small nw">{{ m.spent | rs }}<div class="muted">of {{ m.payload.max_rolling_inr.amount | rs }}</div></td>
+        <td><span class="chip {{ m.status }}">{{ m.status | status }}</span></td>
+        <td class="nw">{% if m.status == 'active' %}<button class="btn danger" style="padding:.35rem .75rem;font-size:.8rem" type="button" onclick="revoke('{{ m.jti }}')">Revoke</button>{% endif %}
+            <details class="small"><summary>Signed mandate</summary><div class="mono" style="word-break:break-all;max-width:280px">{{ m.jws[:120] }}…</div><div class="muted">Signed with key {{ m.device_kid[:12] }}…</div></details></td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="muted">No mandates yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+
+  <section class="card" id="wizard">
+    <h2>Delegate to an AI agent</h2>
+    <div class="steps"><span class="on" id="w1">1 · Describe</span><span id="w2">2 · Review limits</span><span id="w3">3 · Sign</span></div>
+    <div id="nokey" class="notice warn hidden">This browser has no security key. <a href="/device?next=/agents">Register one</a> before you sign a mandate.</div>
+
+    <form id="step1" class="form">
+      <div><label>{{ L("Choose the agent") }}</label>
+        <div class="grid g3">
+        {% for a in directory %}
+          <label class="card" style="cursor:pointer;margin:0;padding:.8rem;font-weight:400">
+            <input type="radio" name="agent" value="{{ a.kid }}" style="width:auto" {{ 'checked' if loop.first }}>
+            <strong>{{ a.name }}</strong> <span class="chip agent">{{ 'AI agent' if a.agent_type == 'llm_agent' else a.agent_type }}</span>
+            <div class="small muted">{{ a.operator }}</div><div class="small">{{ a.description }}</div>
+            <div class="small mono muted">key {{ a.kid[:16] }}…</div>
+          </label>
+        {% endfor %}
+        </div>
+        <div class="hint">Agents prove who they are by signing every request with their key (Web Bot Auth, RFC 9421).</div>
+      </div>
+      <div><label for="instruction">{{ L("What should the agent do? (plain language)") }}</label>
+        <textarea id="instruction" rows="2">Weekly groceries from FreshMart and Daily Basket, up to ₹5,000 per payment and ₹15,000 a month, twice a day at most, for 30 days</textarea>
+        <div class="hint">We turn this into exact limits. You review every field before signing.</div></div>
+      <div><button class="btn" type="submit" id="draft-btn">Draft mandate</button></div>
+    </form>
+
+    <form id="step2" class="form hidden">
+      <div id="draft-notes"></div>
+      <div><label>{{ L("Payees the agent may pay") }}</label>
+        <div id="payee-boxes" class="grid g3">
+        {% for p in payees %}<label style="font-weight:400"><input type="checkbox" value="{{ p.vpa }}" style="width:auto"> {{ p.nickname }} <span class="mono small muted">{{ p.vpa }}</span></label>{% endfor %}
+        </div><div class="hint">Only saved, name-verified payees can be added. Identified by UPI ID, never by name.</div></div>
+      <div class="inline">
+        <div><label for="f-per">{{ L("Max per payment (₹)") }}</label><input id="f-per" type="number" min="1" step="1"></div>
+        <div><label for="f-roll">{{ L("Max in rolling window (₹)") }}</label><input id="f-roll" type="number" min="1" step="1"></div>
+        <div><label for="f-win">{{ L("Window (days)") }}</label><input id="f-win" type="number" min="1" max="366"></div>
+      </div>
+      <div class="inline">
+        <div><label for="f-day">{{ L("Max payments per day") }}</label><input id="f-day" type="number" min="1" max="20"></div>
+        <div><label for="f-mcc">{{ L("Merchant categories") }}</label><select id="f-mcc" multiple size="3">{% for k, v in MCC_LABELS.items() %}<option value="{{ k }}">{{ v }} ({{ k }})</option>{% endfor %}</select></div>
+      </div>
+      <div class="inline">
+        <div><label for="f-nbf">{{ L("Valid from") }}</label><input id="f-nbf" type="datetime-local"></div>
+        <div><label for="f-exp">{{ L("Valid until") }}</label><input id="f-exp" type="datetime-local"></div>
+      </div>
+      <div><button class="btn" type="submit" id="review-btn">Review and sign</button> <button class="btn secondary" type="button" onclick="show(1)">Back</button></div>
+    </form>
+
+    <div id="step3" class="hidden">
+      <div class="notice info">You are about to sign this mandate with your security key. The agent will be able to pay <strong>only</strong> within these limits.</div>
+      <dl class="kv" id="summary" style="margin:1rem 0"></dl>
+      <details class="small"><summary>Exact payload to be signed (JSON)</summary><pre class="mono" id="payload-json" style="white-space:pre-wrap"></pre></details>
+      <div style="margin-top:1rem"><button class="btn gold" type="button" id="sign-btn">Sign with security key</button> <button class="btn secondary" type="button" onclick="show(2)">Back</button></div>
+      <div id="sign-msg" class="small" style="margin-top:.6rem"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("pause-btn").onclick = async (e) => {
+  const paused = e.target.dataset.paused !== "1";
+  await api("/api/agents/pause", { paused });
+  location.reload();
+};
+const KNOWN = {{ devices | map(attribute='kid') | list | tojson }};
+let AGENT = null, PREPARED = null;
+function show(n) {
+  [1, 2, 3].forEach((i) => {
+    document.getElementById("step" + i).classList.toggle("hidden", i !== n);
+    document.getElementById("w" + i).className = i < n ? "done" : i === n ? "on" : "";
+  });
+}
+(async () => { const rec = await localKey(); if (!rec || !KNOWN.includes(rec.kid)) document.getElementById("nokey").classList.remove("hidden"); })();
+
+const toLocal = (iso) => iso.slice(0, 16);
+const toIso = (local) => local + ":00+05:30";
+
+document.getElementById("step1").onsubmit = async (e) => {
+  e.preventDefault();
+  AGENT = document.querySelector("input[name=agent]:checked").value;
+  try {
+    const r = await api("/api/mandates/draft", { agent_kid: AGENT, instruction: document.getElementById("instruction").value });
+    const f = r.fields;
+    document.querySelectorAll("#payee-boxes input").forEach((b) => (b.checked = f.payees.includes(b.value)));
+    document.getElementById("f-per").value = f.max_per_txn_inr;
+    document.getElementById("f-roll").value = f.max_rolling_inr;
+    document.getElementById("f-win").value = f.window_days;
+    document.getElementById("f-day").value = f.max_txn_per_day;
+    [...document.getElementById("f-mcc").options].forEach((o) => (o.selected = f.mcc.includes(o.value)));
+    document.getElementById("f-nbf").value = toLocal(f.nbf);
+    document.getElementById("f-exp").value = toLocal(f.exp);
+    document.getElementById("draft-notes").innerHTML = `<div class="notice info small">Drafted for <strong>${SutradharUI.esc(r.agent.name)}</strong> from your instruction (${f.drafter}). ${f.notes.map(SutradharUI.esc).join(" ")} Check every field.</div>`;
+    window._intent = f.intent;
+    show(2);
+  } catch (err) { alert(err.message); }
+};
+
+document.getElementById("step2").onsubmit = async (e) => {
+  e.preventDefault();
+  const fields = {
+    intent: window._intent,
+    payees: [...document.querySelectorAll("#payee-boxes input:checked")].map((b) => b.value),
+    mcc: [...document.getElementById("f-mcc").selectedOptions].map((o) => o.value),
+    max_per_txn_inr: +document.getElementById("f-per").value,
+    max_rolling_inr: +document.getElementById("f-roll").value,
+    window_days: +document.getElementById("f-win").value,
+    max_txn_per_day: +document.getElementById("f-day").value,
+    nbf: toIso(document.getElementById("f-nbf").value),
+    exp: toIso(document.getElementById("f-exp").value),
+  };
+  try {
+    const r = await api("/api/mandates/prepare", { agent_kid: AGENT, fields });
+    PREPARED = r;
+    const p = r.payload, inr = (x) => "₹" + Number(x).toLocaleString("en-IN");
+    document.getElementById("summary").innerHTML = [
+      ["Agent key", `<span class="mono">${p.agent_kid.slice(0, 40)}…</span>`],
+      ["Your account", `<span class="mono">${p.principal.slice(0, 30)}…</span> (hashed)`],
+      ["Instruction", SutradharUI.esc(p.intent)],
+      ["Payees", p.payees.map((x) => `<span class="mono">${SutradharUI.esc(x.vpa)}</span>`).join(", ")],
+      ["Per payment", inr(p.max_per_txn_inr)],
+      ["Rolling cap", `${inr(p.max_rolling_inr.amount)} per ${p.max_rolling_inr.window_days} days`],
+      ["Per day", p.max_txn_per_day + " payments"],
+      ["Categories", p.mcc.join(", ")],
+      ["Valid", `${p.nbf} → ${p.exp}`],
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    document.getElementById("payload-json").textContent = JSON.stringify(p, null, 2);
+    show(3);
+  } catch (err) { alert(err.message); }
+};
+
+document.getElementById("sign-btn").onclick = async () => {
+  const msg = document.getElementById("sign-msg");
+  try {
+    const token = await SecurityKey.signJWS(ME, PREPARED.payload, PREPARED.typ);
+    const r = await api("/api/mandates/submit", { jws: token });
+    msg.innerHTML = `<div class="notice ok">Mandate ${SutradharUI.esc(r.jti)} signed and registered. The agent can now pay within these limits.</div>`;
+    setTimeout(() => location.reload(), 1200);
+  } catch (err) { msg.innerHTML = `<div class="notice bad">${SutradharUI.esc(err.message)}</div>`; }
+};
+
+async function revoke(jti) {
+  if (!confirm("Revoke this mandate? The agent will no longer be able to pay.")) return;
+  await api(`/api/mandates/${jti}/revoke`, {});
+  location.reload();
+}
+</script>
+{% endblock %}

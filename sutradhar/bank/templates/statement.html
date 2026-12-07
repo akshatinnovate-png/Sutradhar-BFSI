@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Statement{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Accounts › Statement</div>
+<section class="card">
+  <h1>Account statement <span class="small muted">Savings XXXX{{ user.account_no[-4:] }}</span></h1>
+  <table><thead><tr><th>Date</th><th>Reference</th><th>Payee</th><th>Initiated by</th><th>Remarks</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>
+  {% for t in txns %}
+    <tr><td class="nw">{{ t.created_at | when }}</td><td class="mono small nw">{{ t.id }}</td><td>{% if payee_names.get(t.vpa) %}<strong>{{ payee_names[t.vpa] }}</strong><div class="small muted mono">{{ t.vpa }}</div>{% else %}<span class="mono small">{{ t.vpa }}</span>{% endif %}</td>
+      <td>{% if t.channel == 'agent' %}<span class="chip agent">{{ agents[t.agent_kid].name if t.agent_kid in agents else 'Unsigned agent' }}</span>{% else %}<span class="chip neutral">You · online</span>{% endif %}</td>
+      <td class="small">{{ t.memo or '–' }}</td><td><span class="chip {{ t.status }}">{{ t.status | status }}</span></td><td class="num">{{ t.amount | inr }}</td></tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

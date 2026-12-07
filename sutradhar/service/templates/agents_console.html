@@ -1,0 +1,71 @@
+{% extends "service_base.html" %}
+{% block title %}Agent keys{% endblock %}
+{% block pagehead %}<div class="pagehead"><div class="svc-wrap"><div>
+  <div class="eyebrow">Agent governance</div><h1>Agent key directory</h1>
+  <p>Every AI agent signs its requests with a registered key (RFC 9421). Sutradhar keeps one ledger per key across <b>all</b> customers,
+    so a compromised agent is contained everywhere at once, not one complaint at a time.</p></div></div></div>{% endblock %}
+{% block body %}
+<div class="grid g21">
+  <div class="panel" style="align-self:start">
+    <h2><span>Registered agents · bank-wide reputation</span><span class="note">updates live</span></h2>
+    <table class="t"><thead><tr><th>Agent</th><th>Status</th><th class="num">Last 24 h</th><th class="num">Last 7 days</th><th class="num">Mandates</th><th>Kill switch</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="note">Loading…</td></tr></tbody></table>
+  </div>
+  <div class="grid" style="align-content:start">
+  <div class="panel">
+    <h2><span>Containment events</span><span class="note">newest first</span></h2>
+    <div id="events" class="small"><p class="note" style="margin:0">Quarantines and kill-switch actions appear here.</p></div>
+  </div>
+  <div class="panel">
+    <h2>Containment rules</h2>
+    <ul class="small" style="padding-left:1.1rem;margin:0;display:grid;gap:.35rem">
+      <li><b>Auto-quarantine</b> when a key commits <span id="rv">3</span> violations across <span id="rp">2</span> customers in 24 h, or pays one payee for many accounts (K1).</li>
+      <li><b>Quarantined:</b> every payment by that key needs the customer's own confirmation (K4 → step-up).</li>
+      <li><b>Revoked:</b> every payment by that key is blocked (K4, hard).</li>
+      <li><b>Customer pause:</b> any customer can pause all agents on their account from internet banking (K5, hard).</li>
+    </ul>
+  </div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+async function load() {
+  const r = await (await fetch("/sutradhar/api/agents")).json();
+  document.getElementById("rv").textContent = r.rule.violations; document.getElementById("rp").textContent = r.rule.principals;
+  document.getElementById("rows").innerHTML = r.agents.map((a) => `<tr>
+    <td style="min-width:190px"><b>${esc(a.name)}</b><div class="note">${esc(a.operator)}</div><span class="kid" title="Key ID ${esc(a.kid)}">${esc(a.kid.slice(0, 8))}…${esc(a.kid.slice(-4))}</span></td>
+    <td style="max-width:220px"><span class="tag ${a.status}">${esc(U.label(U.STATUS, a.status))}</span>${a.reason ? `<div class="note" style="margin-top:.25rem">${esc(U.splitReason(a.reason)[1])}</div>` : ""}</td>
+    <td class="num nw">${U.plural(a.day.n, "payment")}<div class="note">${U.plural(a.day.violations, "violation")} · ${U.plural(a.day.principals, "customer")}</div></td>
+    <td class="num nw">${U.plural(a.week.n, "payment")}<div class="note">${a.week.blocks} blocked</div></td>
+    <td class="num">${a.mandates}</td>
+    <td class="nw">
+      ${a.status !== "quarantined" ? `<button class="btn sm secondary" onclick="act('${a.kid}','quarantine')">Quarantine</button>` : ""}
+      ${a.status !== "revoked" ? `<button class="btn sm danger" onclick="act('${a.kid}','revoke')">Revoke</button>` : ""}
+      ${a.status !== "active" ? `<button class="btn sm secondary" onclick="act('${a.kid}','restore')">Restore</button>` : ""}
+    </td></tr>`).join("");
+  // On first load, show containment already in force (live events take over after that).
+  const held = r.agents.filter((a) => a.status !== "active" && a.since);
+  if (!seeded && held.length) {
+    evs.innerHTML = held.sort((a, b) => b.since - a.since).map((a) => `<div style="padding:.55rem 0;border-bottom:1px solid #eef0f6">
+      <div style="display:flex;justify-content:space-between;gap:.5rem"><b>${esc(a.name)}</b><span class="tag ${a.status}">${esc(U.label(U.STATUS, a.status))}</span></div>
+      <div>${esc(U.splitReason(a.reason || "")[1])}</div><div class="note">${U.clock(a.since)}</div></div>`).join("");
+  }
+  seeded = true;
+}
+let seeded = false;
+async function act(kid, verb) { await fetch(`/sutradhar/api/agents/${kid}/${verb}`, { method: "POST" }); load(); }
+const evs = document.getElementById("events");
+live((kind, data) => {
+  if (kind === "quarantine") {
+    if (evs.querySelector(".note")) evs.innerHTML = "";
+    evs.insertAdjacentHTML("afterbegin", `<div class="flash" style="padding:.55rem 0;border-bottom:1px solid #eef0f6">
+      <div style="display:flex;justify-content:space-between;gap:.5rem"><b>${esc(data.agent)}</b><span class="tag ${data.status || "quarantined"}">${esc(U.label(U.STATUS, data.status || "quarantined"))}</span></div>
+      <div>${esc(U.splitReason(data.reason || "")[1])}</div><div class="note">${U.clock()}</div></div>`);
+  }
+  if (kind === "reset") { evs.innerHTML = '<p class="note" style="margin:0">Quarantines and kill-switch actions appear here.</p>'; seeded = false; }
+  if (["quarantine", "decision", "reset"].includes(kind)) load();
+});
+load();
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Application received{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:2rem auto">
+  <h1>Thank you, we have your application</h1>
+  {% if action == 'step_up' %}
+  <p>Before we can open your account we need to verify your identity on a short video KYC call. We will send you a link by SMS within one working day.</p>
+  {% else %}
+  <p>Your application needs a manual check by our onboarding team. We will contact you within two working days. You do not need to do anything now.</p>
+  {% endif %}
+  <p class="small muted">Reference: application review. Do not share one-time codes with anyone who calls you claiming to be from the bank.</p>
+  <a class="btn secondary" href="/login">Back to login</a>
+</div>
+{% endblock %}

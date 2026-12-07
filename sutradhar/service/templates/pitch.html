@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sutradhar · Pitch mode</title><link rel="icon" href="/static/img/sutradhar.svg">
+<link rel="stylesheet" href="/static/css/bank.css"><link rel="stylesheet" href="/static/css/service.css">
+<style>
+html, body { height: 100%; margin: 0; } body { display: grid; grid-template-rows: auto 1fr auto; background: #0b0a24; color: #e0e3ff; }
+.bar { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; background: #13113a; }
+.bar strong { color: #fff; } .bar .clock { font-family: ui-monospace, Menlo, monospace; font-size: 1.3rem; color: #fff; }
+.bar .clock.late { color: #fca5a5; } .bar .tgt { font-size: .8rem; color: #a5b4fc; }
+.prog { flex: 1; height: 8px; background: #26235e; border-radius: 4px; position: relative; overflow: hidden; }
+.prog i { position: absolute; top: 0; bottom: 0; left: 0; background: #6366f1; }
+.prog b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fbbf24; }
+.main { display: grid; grid-template-columns: 250px 1fr; min-height: 0; }
+.rail { overflow: auto; padding: .6rem; border-right: 1px solid #26235e; }
+.rail button { display: block; width: 100%; text-align: left; background: none; border: 0; color: #c7d2fe; padding: .45rem .55rem; border-radius: 8px; font: inherit; font-size: .85rem; cursor: pointer; }
+.rail button .t { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; color: #818cf8; display: block; }
+.rail button.on { background: #4f46e5; color: #fff; } .rail button.on .t { color: #e0e7ff; } .rail button.done { opacity: .55; }
+.stage { position: relative; min-height: 0; display: flex; flex-direction: column; }
+.stage iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+.slide { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 4vh 6vw; overflow: auto; }
+.slide h1 { color: #fff; font-size: clamp(1.8rem, 3.6vw, 3.2rem); line-height: 1.15; margin-bottom: 1.2rem; }
+.slide p, .slide li { font-size: clamp(1rem, 1.6vw, 1.45rem); color: #c7d2fe; line-height: 1.5; }
+.slide .accent { color: #fbbf24; }
+.arch { display: grid; grid-template-columns: 1fr auto 1.4fr auto 1fr; gap: 1rem; align-items: center; margin-top: 1.5rem; }
+.arch .n { border: 1px solid #3730a3; border-radius: 14px; padding: 1rem; background: #17154a; font-size: clamp(.8rem, 1.1vw, 1rem); }
+.arch .n b { display: block; color: #fff; font-size: 1.1em; margin-bottom: .3rem; } .arch .mid { border: 2px solid #6366f1; }
+.arch .ar { color: #818cf8; font-size: 2rem; }
+.acts { display: flex; gap: .5rem; flex-wrap: wrap; padding: .5rem .8rem; background: #13113a; border-top: 1px solid #26235e; }
+.acts button { font-size: .8rem; }
+.notes { background: #13113a; border-top: 1px solid #26235e; padding: .55rem 1rem; font-size: .9rem; color: #e0e7ff; max-height: 22vh; overflow: auto; }
+.notes.hidden { display: none; } .notes b { color: #fbbf24; }
+.keys { font-size: .72rem; color: #818cf8; margin-left: auto; }
+.toast { position: absolute; right: 1rem; top: 1rem; background: #fbbf24; color: #1e1b4b; padding: .4rem .8rem; border-radius: 8px; font-weight: 700; font-size: .85rem; display: none; }
+</style></head>
+<body>
+<div class="bar"><img src="/static/img/sutradhar.svg" width="26" height="26" alt=""><strong>Sutradhar · pitch mode</strong>
+  <span class="clock" id="clock">00:00</span><span class="tgt" id="tgt"></span>
+  <div class="prog"><i id="pi"></i><b id="pb"></b></div>
+  <button class="btn sm secondary" id="go">Start timer</button><button class="btn sm secondary" id="rs">Reset demo</button>
+  <span class="keys">← → scenes · space timer · N notes · R reset</span></div>
+<div class="main">
+  <div class="rail" id="rail"></div>
+  <div class="stage"><div class="toast" id="toast"></div><div id="view" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+    <div class="acts" id="acts"></div></div>
+</div>
+<div class="notes" id="notes"></div>
+<script>
+const SLIDES = {
+  problem: `<h1>Banks were built to tell a <span class="accent">person</span> from a <span class="accent">bot</span>.<br>AI agents broke that question.</h1>
+    <ul><li>Customers now ask agents to shop, pay bills and move money for them. The agent <i>is</i> automation, and it is legitimate.</li>
+    <li>So “is this a bot?” no longer separates fraud from customers. Blocking bots blocks your customers' agents; allowing them lets attackers in.</li>
+    <li>The new questions: <b>who</b> is acting, were they <b>allowed</b> to, and is this <b>what the customer meant</b>?</li></ul>`,
+  arch: `<h1>Sutradhar: Know Your Agent</h1><p>Sits between every requester and the bank's payment rails. One decision per payment, in milliseconds.</p>
+    <div class="arch"><div class="n"><b>Requester</b>A customer in a browser, or an AI agent calling the bank's API</div><div class="ar">→</div>
+    <div class="n mid"><b>Three channels → one cost-aware decision</b>
+      <b style="font-size:.95em;color:#a5b4fc">Actor</b> who is acting: signed agent key, or behaviour (motor laws, think-time vs page size)
+      <b style="font-size:.95em;color:#a5b4fc;margin-top:.4rem">Authority</b> was it allowed: the customer's signed mandate, checked clause by clause
+      <b style="font-size:.95em;color:#a5b4fc;margin-top:.4rem">Intent</b> is it what they meant: payee lineage, lookalikes, mule and scam patterns</div>
+    <div class="ar">→</div><div class="n"><b>Bank executes</b>allow · step-up on the customer's own device · hold for review · block<br><br>with ranked reasons for the bank, and none for the agent</div></div>`,
+  evidence: `<h1>Honest evidence</h1><ul>
+    <li>Agent identity and authority use real cryptography: RFC 9421 HTTP message signatures and Ed25519-signed mandates (JWS). No model involved.</li>
+    <li>Behaviour models are trained on <span class="accent">simulated humans</span> and on <span class="accent">real scripted browsers</span> (Playwright, Puppeteer, ghost-cursor, OS-level input, agent harnesses). Every chart says SYNTHETIC.</li>
+    <li>What we would need from a bank: consented human sessions and labelled agent traffic. The pipeline, the study page and the evaluation harness are ready for it.</li></ul>`,
+  close: `<h1>Let customers delegate.<br><span class="accent">Never let an agent exceed what was delegated.</span></h1>
+    <ul><li>Signed authority, not guesswork: the mandate is the customer's own key, checked on every payment.</li>
+    <li>Bank-wide memory: one bad agent key is contained for every customer at once.</li>
+    <li>Reasons for analysts, nothing for attackers; uncertainty sends the decision to the customer, not to a coin flip.</li></ul><p>Thank you. Questions?</p>`,
+};
+const SCENES = [
+  { t: 0, d: 2, name: "The problem", slide: "problem", notes: "Open with the shift: agents are legitimate automation. <b>Ask the room:</b> would your bank block or allow a customer's shopping agent?" },
+  { t: 2, d: 2, name: "What Sutradhar is", slide: "arch", notes: "Three questions, three channels, one cost-aware action. Emphasise: agents get the outcome only." },
+  { t: 4, d: 3, name: "Asha signs a mandate", url: "/agents", notes: "Log in as <b>asha / demo1234</b>. Draft from plain English, review clauses, sign with the browser's security key (non-extractable Ed25519). The mandate is the customer's signature, not a checkbox." },
+  { t: 7, d: 2, name: "An honest agent pays", url: "/demo", run: ["honest"], notes: "Middle column: signature verified, all mandate clauses pass, payee paid 20+ times. <b>Allowed</b> in milliseconds. The ledger updates on the right." },
+  { t: 9, d: 2, name: "Prompt injection", url: "/demo", run: ["injected"], case: true, notes: "The merchant page carries hidden text redirecting payment to <b>freshrnart</b> (rn → m). Mandate payee clause fails, lookalike, name mismatch, mule fan-in. Open the case file." },
+  { t: 11, d: 2, name: "Cryptographic attacks", url: "/demo", run: ["replay", "stolen", "tampered"], notes: "Replay (nonce reused, M7), stolen mandate (another agent's key, M8), edited cap (signature breaks). All <b>hard blocks</b>, no model needed." },
+  { t: 13, d: 2, name: "Mule ring + kill switch", url: "/sutradhar/agents", run: ["mule_farm"], notes: "Every mandate in the ring is <b>valid</b>. The authority check passes; the pattern does not: one key, one payee, many accounts (K1). The key is quarantined for every customer at once. Show manual revoke." },
+  { t: 15, d: 2, name: "APP scam", url: "/sutradhar/panel", run: ["app_scam"], case: true, notes: "The hardest case: the customer herself signs. Payee added today, mandate minutes old, first high-value transfer → coerced-payment pattern (K2). <b>Stopped</b> (hold or block by expected cost), and the analyst calls Asha. Show the counterfactual note: no single fact would have let it through." },
+  { t: 17, d: 2, name: "Undeclared bots", url: "/sutradhar/case/latest", run: ["onboarding_farm"], notes: "No signature? Behaviour is the evidence. Open a case file from a bot session: replay the pointer path; Fitts's-law fit; think-time tracks hidden DOM size (perception probes) rather than visible text." },
+  { t: 19, d: 3, name: "Attack Lab: judges' turn", url: "/demo/lab", notes: "Hand over the laptop. <b>Challenge:</b> move money Asha did not authorise. The scoreboard counts breaches." },
+  { t: 22, d: 1.5, name: "Impact and evidence", url: "/sutradhar/impact", notes: "Cost per 1,000 sessions vs allow-all, rules-only, best threshold, block-all-automation, with bootstrap CIs. Point at the <b>SYNTHETIC</b> label before anyone asks." },
+  { t: 23.5, d: 0.5, name: "Honest evidence", slide: "evidence", notes: "What is real (crypto, scripted browsers) vs simulated (humans). What we need from a bank pilot." },
+  { t: 24, d: 1, name: "Close", slide: "close", notes: "One line: let customers delegate, never let an agent exceed what was delegated." },
+];
+let cur = 0, startAt = null, notesOn = true;
+const $ = (id) => document.getElementById(id);
+function fmt(s) { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 2200); }
+async function runSc(sc) { toast("Running: " + sc.replace("_", " ")); await fetch(`/demo/api/run/${sc}`, { method: "POST" }); }
+function show(i) {
+  cur = Math.max(0, Math.min(SCENES.length - 1, i));
+  const s = SCENES[cur];
+  $("rail").querySelectorAll("button").forEach((b, j) => { b.className = j === cur ? "on" : j < cur ? "done" : ""; });
+  $("view").innerHTML = s.slide ? `<div class="slide">${SLIDES[s.slide]}</div>` : `<iframe src="${s.url}" title="${s.name}"></iframe>`;
+  $("acts").innerHTML = (s.run || []).map((r) => `<button class="btn sm sd" onclick="runSc('${r}')">▶ Run: ${r.replace("_", " ")}</button>`).join("")
+    + (s.run && s.run.length > 1 ? `<button class="btn sm gold" onclick="(async()=>{for(const r of ${JSON.stringify(s.run)}){await runSc(r);await new Promise(z=>setTimeout(z,1500));}})()">▶ Run all</button>` : "")
+    + (s.case ? `<button class="btn sm secondary" onclick="window.open('/sutradhar/case/latest','_blank')">Open latest case file</button>` : "")
+    + (s.url ? `<button class="btn sm secondary" onclick="window.open('${s.url}','_blank')">Open in new tab</button>` : "");
+  $("notes").innerHTML = `<b>${fmt(s.t * 60)}–${fmt((s.t + s.d) * 60)} · ${s.name}.</b> ${s.notes}`;
+  $("tgt").textContent = `scene ${cur + 1}/${SCENES.length} · target ${fmt(s.t * 60)}`;
+  $("pb").style.left = (100 * s.t / 25) + "%";
+}
+$("rail").innerHTML = SCENES.map((s, i) => `<button onclick="show(${i})"><span class="t">${fmt(s.t * 60)} · ${s.d} min</span>${s.name}</button>`).join("");
+$("go").onclick = () => { startAt = startAt ? null : Date.now(); $("go").textContent = startAt ? "Stop timer" : "Start timer"; };
+$("rs").onclick = async () => { await fetch("/demo/api/reset", { method: "POST" }); toast("Demo world reset"); show(cur); };
+setInterval(() => {
+  const el = startAt ? (Date.now() - startAt) / 1000 : 0;
+  $("clock").textContent = fmt(el) + " / 25:00";
+  $("clock").classList.toggle("late", startAt && el / 60 > SCENES[cur].t + SCENES[cur].d + 0.5);
+  $("pi").style.width = Math.min(100, 100 * el / 1500) + "%";
+}, 500);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") show(cur + 1);
+  if (e.key === "ArrowLeft" || e.key === "PageUp") show(cur - 1);
+  if (e.key === " ") { e.preventDefault(); $("go").click(); }
+  if (e.key.toLowerCase() === "n") { notesOn = !notesOn; $("notes").classList.toggle("hidden", !notesOn); }
+  if (e.key.toLowerCase() === "r") $("rs").click();
+});
+show(0);
+</script>
+</body></html>

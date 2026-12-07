@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<div class="crumbs">Home › Accounts overview</div>
+{% if not devices %}
+<div class="notice warn" style="margin-bottom:1rem">No security key is registered. <a href="/device?next=/dashboard">Register this browser</a> to confirm payments and sign mandates for AI agents.</div>
+{% endif %}
+{% if approvals_count %}
+<div class="notice info" style="margin-bottom:1rem"><strong>{{ approvals_count }} payment{{ 's' if approvals_count > 1 }} by an AI agent need{{ '' if approvals_count > 1 else 's' }} your confirmation.</strong> <a href="/approvals">Review now</a></div>
+{% endif %}
+<div class="grid g2">
+  <div class="grid">
+    <section class="card account-hero">
+      <h2>Savings account <span class="small muted">XXXX{{ user.account_no[-4:] }}</span></h2>
+      <div class="muted small">Available balance</div>
+      <div class="bal" id="balance">{{ user.balance | inr }}</div>
+      <div class="row"><span>IFSC EXMB0001024</span><span>Branch: Example Nagar</span><span>UPI: {{ user.username }}@examplebank</span></div>
+    </section>
+    <section class="card">
+      <h2>Quick actions</h2>
+      <div class="quick">
+        <a href="/transfer"><span class="ico"><svg><use href="#i-pay"/></svg></span><span>{{ L("Pay & transfer") }}</span></a>
+        <a href="/payees"><span class="ico"><svg><use href="#i-user-plus"/></svg></span><span>{{ L("Add payee") }}</span></a>
+        <a href="/agents"><span class="ico"><svg><use href="#i-agent"/></svg></span><span>{{ L("Delegate to an agent") }}</span></a>
+        <a href="/statement"><span class="ico"><svg><use href="#i-doc"/></svg></span><span>{{ L("Statement") }}</span></a>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Recent transactions <a class="small" href="/statement">View all</a></h2>
+      <table><thead><tr><th>Date</th><th>Payee</th><th>Channel</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>
+      {% for t in txns %}
+        <tr><td class="nw small">{{ t.created_at | when }}</td><td>{% if payee_names.get(t.vpa) %}<strong>{{ payee_names[t.vpa] }}</strong><div class="small muted mono">{{ t.vpa }}</div>{% else %}<span class="mono small">{{ t.vpa }}</span>{% endif %}</td>
+          <td>{% if t.channel == 'agent' %}<span class="chip agent">AI agent</span>{% else %}<span class="chip neutral">You · online</span>{% endif %}</td>
+          <td><span class="chip {{ t.status }}">{{ t.status | status }}</span></td><td class="num">{{ t.amount | inr }}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No transactions yet.</td></tr>{% endfor %}
+      </tbody></table>
+    </section>
+  </div>
+  <div class="grid" style="align-content:start">
+    <section class="card">
+      <h2>Delegated AI agents</h2>
+      {% for m in mandates[:3] %}
+        <div style="padding:.5rem 0;border-bottom:1px solid #eef2f6">
+          <strong>{{ m.agent.name if m.agent else 'Unknown agent' }}</strong> <span class="chip {{ m.status }}">{{ m.status | status }}</span>
+          <div class="small muted">“{{ m.payload.intent }}”</div>
+          {% set cap = m.payload.max_rolling_inr.amount %}<div class="meter" style="height:5px;border-radius:3px;background:#eef2f6;margin:.35rem 0 .2rem;overflow:hidden"><i style="display:block;height:100%;background:var(--navy-600);width:{{ [100, 100 * m.spent / (cap or 1)] | min | round(1) }}%"></i></div>
+          <div class="small">{{ m.spent | rs }} of {{ m.payload.max_rolling_inr.amount | rs }} used in {{ m.payload.max_rolling_inr.window_days }} days</div>
+        </div>
+      {% else %}<p class="muted small">No agent can pay on your behalf.</p>{% endfor %}
+      <a class="btn secondary" href="/agents" style="margin-top:.8rem">Manage agents</a>
+    </section>
+    <section class="card">
+      <h2>How Sutradhar protects you</h2>
+      <ol class="small" style="padding-left:1.1rem;margin:0">
+        <li><strong>Who is acting?</strong> A person, a script or an AI agent.</li>
+        <li><strong>Who authorised it?</strong> Agents must carry a mandate you signed with your security key.</li>
+        <li><strong>Does it fit you?</strong> Payee history, lookalike names, amounts and mule signals.</li>
+      </ol>
+      <p class="small muted" style="margin-bottom:0">Then it takes the action that costs least in expected loss, and always says why.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

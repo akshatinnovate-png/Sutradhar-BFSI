@@ -1,0 +1,124 @@
+{% extends "service_base.html" %}
+{% set nav = 'console' %}
+{% block title %}Live console{% endblock %}
+{% block head %}
+<style>
+.dcard { background: #fff; border: 1px solid #e4e6f2; border-left: 4px solid #cbd2e0; border-radius: 10px; padding: .85rem 1rem; margin-bottom: .7rem;
+  box-shadow: var(--shadow); animation: pop .35s ease; }
+.dcard.allow { border-left-color: var(--ok); } .dcard.step_up { border-left-color: #d97706; }
+.dcard.hold { border-left-color: var(--hold); } .dcard.block { border-left-color: var(--bad); }
+@keyframes pop { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dtop { display: flex; gap: .9rem; align-items: center; }
+.dtop .who { flex: 1; min-width: 0; } .dtop .who b { color: var(--navy-900); }
+.dtop .amt { font-weight: 700; color: var(--navy-900); font-variant-numeric: tabular-nums; }
+.dmeta { font-size: .76rem; color: var(--ink-3); margin-top: .1rem; }
+.dmeta span + span::before { content: "·"; margin: 0 .4rem; color: #c2c8d4; }
+.chans { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .75rem 0 .6rem; }
+.chan { font-size: .72rem; color: var(--ink-3); }
+.chan b { color: var(--ink-2); font-weight: 600; } .chan em { font-style: normal; float: right; font-weight: 600; }
+.chan em.up { color: var(--bad); } .chan em.down { color: var(--ok); } .chan em.flat { color: var(--ink-3); }
+.chan .meter { position: relative; }
+.chan .meter::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #b8bfcd; }
+.chan .meter i { position: absolute; top: 0; bottom: 0; }
+.dfoot { display: flex; justify-content: space-between; align-items: center; margin-top: .55rem; font-size: .8rem; }
+details summary { cursor: pointer; font-size: .78rem; color: var(--sd-700); }
+pre { white-space: pre-wrap; font-size: .72rem; background: #f6f7fb; padding: .6rem; border-radius: 6px; max-height: 240px; overflow: auto; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.stat { border: 1px solid #e9ebf3; border-radius: 8px; padding: .5rem .6rem; font-size: .72rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: .4px; }
+.stat b { font-size: 1.25rem; display: block; color: var(--navy-900); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
+.stat.allow b { color: var(--ok); } .stat.step_up b { color: var(--warn); } .stat.hold b { color: var(--hold); } .stat.block b { color: var(--bad); }
+.hq { padding: .6rem 0; border-bottom: 1px solid #eef0f6; font-size: .84rem; } .hq:last-child { border-bottom: 0; }
+.hq .row { display: flex; justify-content: space-between; gap: .5rem; }
+.hq .btns { display: flex; gap: .4rem; margin-top: .45rem; }
+.fam { display: grid; grid-template-columns: 1.6rem 1fr; gap: .25rem .5rem; font-size: .8rem; }
+.fam b { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--sd-700); }
+.alert { border: 1px solid #f2d7a6; border-left: 4px solid #d97706; background: var(--warn-bg); }
+</style>
+{% endblock %}
+{% block pagehead %}<div class="pagehead"><div class="svc-wrap"><div>
+  <div class="eyebrow">Fraud operations</div><h1>Live decision console</h1>
+  <p>Every payment request, from a person, a script or an AI agent, as Sutradhar decides it, with the reasons the bank keeps on file.</p></div>
+  <div class="actions"><a class="btn sm secondary" href="/sutradhar/case/latest">Latest case file</a></div></div></div>{% endblock %}
+{% block body %}
+<div class="grid {{ '' if compact else 'g21' }}">
+  <div><div id="feed"><div class="panel empty">Waiting for the first payment…</div></div></div>
+  {% if not compact %}
+  <aside class="grid" style="align-content:start">
+    <div class="panel"><h2><span>Session totals</span><span class="note">since start</span></h2><div class="stats" id="stats"></div></div>
+    <div class="panel"><h2><span>Analyst queue</span><span class="note">payments on hold</span></h2><div id="holds"><div class="note">No payments on hold.</div></div></div>
+    <div class="panel"><h2>Reason code families</h2>
+      <div class="fam">{% for k, v in FAMILIES.items() %}<b>{{ k }}</b><span>{{ v }}</span>{% endfor %}</div>
+      <p class="note" style="margin:.8rem 0 0">Calibrated LightGBM fusion with monotone constraints and an expert-rule floor, trained on
+        <b>synthetic</b> sessions. Without trained models, interim additive rules run instead.</p></div>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}
+{% block script %}
+<script>
+const feed = document.getElementById("feed"), counts = { allow: 0, step_up: 0, hold: 0, block: 0 }, COMPACT = {{ 'true' if compact else 'false' }};
+let lat = [];
+function chan(label, lo) {
+  const w = Math.min(50, Math.abs(lo) * 8), left = lo > 0 ? 50 : 50 - w;
+  const dir = lo > 0.05 ? ["up", "raises risk"] : lo < -0.05 ? ["down", "lowers risk"] : ["flat", "neutral"];
+  return `<div class="chan"><b>${label}</b> <em class="${dir[0]}">${dir[1]}</em>
+    <div class="meter"><i style="left:${left}%;width:${w}%;background:${lo > 0 ? "var(--bad)" : "var(--ok)"}"></i></div></div>`;
+}
+function card(d, src) {
+  const agent = (d.channels.authority.agent || {}).name;
+  const who = d.channel === "agent"
+    ? `<b>${esc(agent || "Unsigned agent")}</b> <span class="note">for</span> <b>${esc(d.principal || "unknown customer")}</b>`
+    : d.kind === "onboarding" ? `<b>New applicant</b> <span class="note">account opening</span>`
+    : `<b>${esc(d.principal || "Customer")}</b> <span class="note">internet banking</span>`;
+  const what = d.kind === "onboarding" ? "Account opening application"
+    : `<span class="amt">${inr(d.amount_inr)}</span> <span class="note">to</span> <span class="mono">${U.reveal(d.payee)}</span>`;
+  return `<div class="dcard ${d.action}" id="${d.decision_id}">
+    <div class="dtop"><div class="gauge" style="--v:${d.trust_score};--gc:${U.gaugeColour(d.trust_score)}" title="Trust score"><span>${d.trust_score}</span></div>
+      <div class="who">${who}<div>${what}</div>
+        <div class="dmeta"><span>${esc(U.CLS[d.agent_class] || d.agent_class)}</span><span>risk ${U.pct(d.p_fraud)}</span><span>${Number(d.latency_ms).toFixed(1)} ms</span><span>${U.clock(d.ts)}</span>${src ? `<span>via ${esc(src)}</span>` : ""}</div></div>
+      <span class="tag ${d.action}">${U.ACT[d.action]}</span></div>
+    <div class="chans">${chan("Actor", d.channels.actor.log_odds)}${chan("Authority", d.channels.authority.log_odds)}${chan("Intent", d.channels.intent.log_odds)}</div>
+    ${U.reasonsHTML(d.reason_codes)}
+    ${COMPACT ? "" : `<div class="dfoot"><details><summary>Raw evidence</summary><pre>${esc(JSON.stringify({ channels: d.channels, expected_costs: d.expected_costs, thresholds: d.thresholds, p_fraud: d.p_fraud }, null, 2))}</pre></details>
+      <a href="/sutradhar/case/${d.decision_id}" target="_blank">Open case file →</a></div>`}
+  </div>`;
+}
+function clearEmpty() { const e = feed.querySelector(".empty"); if (e) feed.innerHTML = ""; }
+function add(d, src, prepend = true) {
+  clearEmpty();
+  feed.insertAdjacentHTML(prepend ? "afterbegin" : "beforeend", card(d, src));
+  counts[d.action]++; lat.push(d.latency_ms); stats();
+}
+function stats() {
+  const el = document.getElementById("stats"); if (!el) return;
+  const s = [...lat].sort((a, b) => a - b), p = (q) => (s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))].toFixed(1) : "–");
+  el.innerHTML = Object.entries(counts).map(([k, v]) => `<div class="stat ${k}"><b>${v}</b>${ACTL[k]}</div>`).join("")
+    + `<div class="stat"><b>${p(0.5)}</b>p50 ms</div><div class="stat"><b>${p(0.95)}</b>p95 ms</div>`;
+}
+async function holds() {
+  const el = document.getElementById("holds"); if (!el) return;
+  const r = await fetch("/sutradhar/api/decisions?limit=1").then((x) => x.json());
+  el.innerHTML = r.holds.length ? r.holds.map((t) => `<div class="hq">
+      <div class="row"><b>${esc(t.display_name)}</b><b>${inr(t.amount)}</b></div>
+      <div class="note">to <span class="mono">${esc(t.vpa)}</span></div>
+      <div class="btns"><button class="btn sm secondary" onclick="hold('${t.id}','release')">Release</button>
+      <button class="btn sm danger" onclick="hold('${t.id}','reject')">Reject</button></div></div>`).join("") : '<div class="note">No payments on hold.</div>';
+}
+async function hold(id, v) { await fetch(`/sutradhar/api/holds/${id}/${v}`, { method: "POST" }); holds(); }
+(async () => {
+  const r = await fetch("/sutradhar/api/decisions?limit=15").then((x) => x.json());
+  r.decisions.reverse().forEach((d) => add(d, null));
+  holds(); stats();
+})();
+live((kind, data) => {
+  if (kind === "decision") { add(data.decision, data.source); holds(); }
+  if (kind === "txn") holds();
+  if (kind === "quarantine") {
+    clearEmpty();
+    feed.insertAdjacentHTML("afterbegin", `<div class="dcard alert"><b>Agent key ${esc(U.label(U.STATUS, data.status || "quarantined").toLowerCase())}: ${esc(data.agent)}</b>
+      <div class="small">${esc(U.splitReason(data.reason)[1])}. Applies to every customer immediately.</div></div>`);
+  }
+  if (kind === "reset") { feed.innerHTML = '<div class="panel empty">Demo world reset. Waiting for the first payment…</div>'; Object.keys(counts).forEach((k) => counts[k] = 0); lat = []; stats(); holds(); }
+});
+</script>
+{% endblock %}

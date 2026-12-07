@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · Sutradhar</title><link rel="icon" href="/static/img/sutradhar.svg">
+<link rel="stylesheet" href="/static/css/bank.css"><link rel="stylesheet" href="/static/css/service.css">
+{% block head %}{% endblock %}</head>
+{% set bare = request.query_params.get('embed') or compact %}
+<body class="svc{{ ' bare' if bare }}">
+{% if not bare %}
+<header class="svc-top"><div class="svc-wrap">
+  <a class="svc-brand" href="/sutradhar/panel"><img src="/static/img/sutradhar.svg" width="30" height="30" alt="">
+    <span><strong>Sutradhar</strong><span class="svc-sub">Know Your Agent · Fraud operations</span></span></a>
+  <nav aria-label="Sutradhar">
+    <a href="/sutradhar/panel" class="{{ 'on' if nav == 'console' }}">Live console</a>
+    <a href="/sutradhar/case/latest" class="{{ 'on' if nav == 'case' }}">Case files</a>
+    <a href="/sutradhar/agents" class="{{ 'on' if nav == 'agents' }}">Agent keys</a>
+    <a href="/sutradhar/impact" class="{{ 'on' if nav == 'impact' }}">Impact</a>
+    <a href="/demo/lab" class="{{ 'on' if nav == 'lab' }}">Attack Lab</a>
+    <a href="/demo">Three-pane demo</a>
+  </nav>
+  <div class="svc-right">
+    <span class="conn" id="conn" title="Live decision stream"><i></i><span>Connecting</span></span>
+    <span class="tenant" title="The bank this Sutradhar instance protects"><span class="tenant-l">Tenant</span>ExampleBank <em>(fictional)</em></span>
+    <span class="synth" title="Models are trained and evaluated on simulated humans and scripted bot and agent runs. No real customer data.">SYNTHETIC DATA</span>
+  </div>
+</div></header>
+{% endif %}
+{% if not bare %}{% block pagehead %}{% endblock %}{% endif %}
+<main class="svc-main svc-wrap">{% block body %}{% endblock %}</main>
+{% if not bare %}
+<footer class="svc-foot"><div class="svc-wrap">
+  <span><b>Sutradhar</b> · decision support for the fraud team of ExampleBank, a fictional bank. No real money, customers or regulator systems are involved.</span>
+  <span>All model figures come from <b>synthetic</b> sessions · demo agents follow a scripted policy, not an LLM</span>
+</div></footer>
+{% endif %}
+<script>window.SD_FMT = {{ FMT | tojson }};</script>
+<script src="/static/js/sutradhar-ui.js"></script>
+<script>
+const U = SutradharUI, esc = U.esc;
+const inr = (x) => "₹" + Number(x || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+const ACTL = SD_FMT.action;
+function setConn(on, text) {
+  const c = document.getElementById("conn"); if (!c) return;
+  c.classList.toggle("on", on); c.querySelector("span").textContent = text;
+}
+function live(handler) {
+  window.__liveOn = true;
+  (function connect() {
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/sutradhar/ws");
+    ws.onopen = () => setConn(true, "Live");
+    ws.onmessage = (m) => { const { kind, data } = JSON.parse(m.data); handler(kind, data); };
+    ws.onclose = () => { setConn(false, "Reconnecting"); setTimeout(connect, 1500); };
+  })();
+}
+</script>
+{% block script %}{% endblock %}
+<script>if (!window.__liveOn) live(() => {});</script>
+</body></html>

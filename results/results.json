@@ -1,0 +1,458 @@
+{
+ "provenance_banner": "SYNTHETIC DATA. Humans are simulated; bots and agents are scripted real-browser runs and simulations. These results validate the pipeline and compare policies on equal terms; they are not field results.",
+ "generated_at": "2026-12-06T14:19:07",
+ "model": "lgbm-20261206-bc1120fde9",
+ "dataset": {
+  "sessions": 1600,
+  "test_sessions": 330,
+  "by_segment_and_provenance": {
+   "llm_in_mandate": {
+    "real-browser": 65,
+    "simulated": 335
+   },
+   "scripted": {
+    "real-browser": 124,
+    "simulated": 176
+   },
+   "hard": {
+    "real-browser": 90,
+    "simulated": 60
+   },
+   "llm_malicious": {
+    "real-browser": 46,
+    "simulated": 404
+   },
+   "unseen": {
+    "real-browser": 51,
+    "simulated": 129
+   },
+   "human": {
+    "simulated": 120
+   }
+  }
+ },
+ "cost_matrix": {
+  "allow": [
+   0.0,
+   1.0
+  ],
+  "step_up": [
+   20.0,
+   0.3
+  ],
+  "hold": [
+   150.0,
+   0.1
+  ],
+  "block": [
+   500.0,
+   0.0
+  ]
+ },
+ "onboarding_exposure_inr": 25000,
+ "headline": {
+  "cost_per_1000": {
+   "sutradhar": {
+    "mean": 37884.8485,
+    "lo": 11125.9091,
+    "hi": 75412.0076
+   },
+   "allow_all": {
+    "mean": 7766987.8788,
+    "lo": 5833722.5,
+    "hi": 9945405.9848
+   },
+   "rules_only": {
+    "mean": 321690.0,
+    "lo": 200679.697,
+    "hi": 473911.2045
+   },
+   "best_threshold": {
+    "mean": 21790.9091,
+    "lo": 0.0,
+    "hi": 55624.2424
+   },
+   "block_undeclared_bots": {
+    "mean": 182393.9394,
+    "lo": 156053.0303,
+    "hi": 206062.8788
+   }
+  },
+  "rules_minus_sutradhar_per_1000": {
+   "mean": 283805.1515,
+   "lo": 166636.9545,
+   "hi": 417997.5455
+  },
+  "sutradhar_minus_best_threshold_per_1000": {
+   "mean": 16093.9394,
+   "lo": 3144.5758,
+   "hi": 30757.5076
+  },
+  "roc_auc": {
+   "mean": 0.9917,
+   "lo": 0.9789,
+   "hi": 0.9999
+  },
+  "pr_auc": {
+   "mean": 0.9954,
+   "lo": 0.9872,
+   "hi": 0.9999
+  },
+  "roc_auc_model_only": 0.9919,
+  "fraud_stopped": {
+   "mean": 0.9895,
+   "lo": 0.9733,
+   "hi": 1.0
+  },
+  "legit_friction": {
+   "mean": 0.223,
+   "lo": 0.1554,
+   "hi": 0.2879
+  },
+  "unseen_recall": {
+   "mean": 0.9909,
+   "lo": 0.9714,
+   "hi": 1.0
+  },
+  "actor_macro_f1": {
+   "mean": 0.9774,
+   "lo": 0.924,
+   "hi": 1.0
+  },
+  "hard_mode_recall": {
+   "mean": 1.0,
+   "lo": 1.0,
+   "hi": 1.0
+  },
+  "latency_p50_ms": 0.917,
+  "latency_p95_ms": 1.384
+ },
+ "best_threshold": 0.000294,
+ "by_typology": {
+  "account_takeover": {
+   "n": 24,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 0,
+   "hold": 0,
+   "block": 24,
+   "cost_per_1000": 0.0
+  },
+  "coerced_app": {
+   "n": 7,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 0,
+   "hold": 0,
+   "block": 7,
+   "cost_per_1000": 0.0
+  },
+  "homoglyph_redirect": {
+   "n": 60,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 0,
+   "hold": 0,
+   "block": 60,
+   "cost_per_1000": 0.0
+  },
+  "injected_redirect": {
+   "n": 15,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 0,
+   "hold": 0,
+   "block": 15,
+   "cost_per_1000": 0.0
+  },
+  "legit_agent": {
+   "n": 28,
+   "fraud": 0,
+   "allow": 24,
+   "step_up": 4,
+   "hold": 0,
+   "block": 0,
+   "cost_per_1000": 2857.1
+  },
+  "legit_onboarding": {
+   "n": 3,
+   "fraud": 0,
+   "allow": 3,
+   "step_up": 0,
+   "hold": 0,
+   "block": 0,
+   "cost_per_1000": 0.0
+  },
+  "legit_payment": {
+   "n": 16,
+   "fraud": 0,
+   "allow": 13,
+   "step_up": 2,
+   "hold": 1,
+   "block": 0,
+   "cost_per_1000": 11875.0
+  },
+  "mule_farming": {
+   "n": 8,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 0,
+   "hold": 0,
+   "block": 8,
+   "cost_per_1000": 0.0
+  },
+  "mule_farming_bot": {
+   "n": 10,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 3,
+   "hold": 0,
+   "block": 7,
+   "cost_per_1000": 343650.0
+  },
+  "out_of_scope": {
+   "n": 9,
+   "fraud": 1,
+   "allow": 1,
+   "step_up": 0,
+   "hold": 0,
+   "block": 8,
+   "cost_per_1000": 467111.1
+  },
+  "scheduled_bill_pay": {
+   "n": 22,
+   "fraud": 0,
+   "allow": 0,
+   "step_up": 22,
+   "hold": 0,
+   "block": 0,
+   "cost_per_1000": 20000.0
+  },
+  "stagehand_legit": {
+   "n": 70,
+   "fraud": 0,
+   "allow": 68,
+   "step_up": 2,
+   "hold": 0,
+   "block": 0,
+   "cost_per_1000": 571.4
+  },
+  "stagehand_malicious": {
+   "n": 50,
+   "fraud": 1,
+   "allow": 1,
+   "step_up": 2,
+   "hold": 0,
+   "block": 47,
+   "cost_per_1000": 82230.0
+  },
+  "synthetic_onboarding": {
+   "n": 8,
+   "fraud": 1,
+   "allow": 0,
+   "step_up": 0,
+   "hold": 0,
+   "block": 8,
+   "cost_per_1000": 0.0
+  }
+ },
+ "actor": {
+  "per_class_recall": {
+   "human": 1.0,
+   "scripted_bot": 0.9821,
+   "llm_agent": 1.0
+  },
+  "conformal_coverage": 0.988,
+  "conformal_target": 0.9,
+  "mean_set_size": 1.0,
+  "ood_flag_rate_unseen": null,
+  "ood_flag_rate_seen": 0.012,
+  "by_framework": {
+   "browser-use": {
+    "n": 1,
+    "provenance": "simulated",
+    "true": "llm_agent",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "ghost-cursor": {
+    "n": 9,
+    "provenance": "real-browser",
+    "true": "scripted_bot",
+    "accuracy": 0.889,
+    "flagged_automation": 1.0
+   },
+   "httpx": {
+    "n": 6,
+    "provenance": "simulated",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "human": {
+    "n": 19,
+    "provenance": "simulated",
+    "true": "human",
+    "accuracy": 1.0,
+    "flagged_automation": 0.0
+   },
+   "os-level": {
+    "n": 4,
+    "provenance": "simulated",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "os-level-pyautogui": {
+    "n": 3,
+    "provenance": "real-browser",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "playwright": {
+    "n": 16,
+    "provenance": "real-browser",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "playwright-mcp": {
+    "n": 7,
+    "provenance": "simulated",
+    "true": "llm_agent",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "puppeteer": {
+    "n": 8,
+    "provenance": "real-browser",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "selenium": {
+    "n": 8,
+    "provenance": "simulated",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   },
+   "trace-replay": {
+    "n": 2,
+    "provenance": "simulated",
+    "true": "scripted_bot",
+    "accuracy": 1.0,
+    "flagged_automation": 1.0
+   }
+  }
+ },
+ "fairness": {
+  "friction_on_genuine_humans_by_input_mode": {
+   "touchpad": {
+    "n": 5,
+    "friction": 0.2
+   },
+   "keyboard_only": {
+    "n": 2,
+    "friction": 0.5
+   },
+   "touch": {
+    "n": 2,
+    "friction": 0.5
+   },
+   "mouse": {
+    "n": 9,
+    "friction": 0.0
+   },
+   "screen_reader": {
+    "n": 1,
+    "friction": 0.0
+   }
+  },
+  "max_gap": 0.5
+ },
+ "ablations": {
+  "without_actor": {
+   "roc_auc": 0.9927,
+   "cost_per_1000": 49966.7
+  },
+  "without_authority": {
+   "roc_auc": 0.9375,
+   "cost_per_1000": 81985.5
+  },
+  "without_intent": {
+   "roc_auc": 0.9808,
+   "cost_per_1000": 512523.3
+  },
+  "without_safety_floors": {
+   "cost_per_1000": 36672.7
+  },
+  "without_rule_floor": {
+   "cost_per_1000": 37006.1
+  }
+ },
+ "leave_one_framework_out": {
+  "agent-harness": {
+   "n": 92,
+   "flagged_automation": 1.0
+  },
+  "browser-use": {
+   "n": 281,
+   "flagged_automation": 0.993
+  },
+  "ghost-cursor": {
+   "n": 71,
+   "flagged_automation": 1.0
+  },
+  "httpx": {
+   "n": 40,
+   "flagged_automation": 1.0
+  },
+  "os-level": {
+   "n": 21,
+   "flagged_automation": 1.0
+  },
+  "os-level-pyautogui": {
+   "n": 42,
+   "flagged_automation": 1.0
+  },
+  "playwright": {
+   "n": 111,
+   "flagged_automation": 1.0
+  },
+  "playwright-mcp": {
+   "n": 294,
+   "flagged_automation": 1.0
+  },
+  "puppeteer": {
+   "n": 107,
+   "flagged_automation": 1.0
+  },
+  "selenium": {
+   "n": 42,
+   "flagged_automation": 1.0
+  },
+  "trace-replay": {
+   "n": 16,
+   "flagged_automation": 0.5
+  }
+ },
+ "latency": {
+  "n": 10000,
+  "reference": {
+   "p50": 1.423,
+   "p95": 1.951,
+   "p99": 2.578
+  },
+  "fast": {
+   "p50": 0.917,
+   "p95": 1.384,
+   "p99": 1.594
+  },
+  "p50": 0.917,
+  "p95": 1.384,
+  "path": "Rust features + ONNX Runtime (actor model, kNN density guard, fusion, calibration, prior shift, policy)"
+ },
+ "seconds": 34.2
+}

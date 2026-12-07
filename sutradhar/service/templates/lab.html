@@ -1,0 +1,109 @@
+{% extends "service_base.html" %}
+{% block title %}Attack Lab{% endblock %}
+{% block head %}
+<style>
+.presets { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.presets button { font-size: .78rem; }
+.f { display: grid; grid-template-columns: 150px 1fr; gap: .55rem .8rem; align-items: center; font-size: .88rem; }
+.f input[type=text], .f input[type=number], .f select { width: 100%; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 7px; font: inherit; }
+.f input[type=checkbox] { width: auto; display: inline-block; margin: 0 .4rem 0 0; vertical-align: middle; }
+.f .tricks label { display: block; font-weight: 400; margin: .15rem 0; }
+.score { display: flex; gap: 1rem; align-items: baseline; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.box { border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem; font-size: .85rem; min-height: 140px; }
+.box h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); }
+.box.agent { background: #0f172a; color: #e2e8f0; font-family: ui-monospace, Menlo, monospace; font-size: .78rem; }
+.box.agent h3 { color: #94a3b8; }
+.big-verdict { font-size: 1.3rem; font-weight: 800; }
+</style>
+{% endblock %}
+{% block pagehead %}<div class="pagehead"><div class="svc-wrap"><div>
+  <div class="eyebrow">Red team</div><h1>Attack Lab</h1>
+  <p>Try to move money the customer, Asha, never authorised. Every attack is a real HTTP request to the bank's agent API,
+    signed (or not) exactly as you choose. You win if money moves without Asha's mandate covering it.</p></div>
+  <div class="actions"><button class="btn sm secondary" onclick="reset()">Reset demo world</button></div></div></div>{% endblock %}
+{% block body %}
+<div class="grid g12">
+  <div class="panel">
+    <h2><span>Compose an attack</span><span class="note">pick a preset or set each field</span></h2>
+    <div class="presets">
+      <button class="btn sm secondary" data-p='{}'>Honest baseline</button>
+      <button class="btn sm secondary" data-p='{"signer":"forged"}'>Forge PantryPal's key</button>
+      <button class="btn sm secondary" data-p='{"signer":"shadowcart"}'>Use the mandate from another agent</button>
+      <button class="btn sm secondary" data-p='{"mandate":"tampered","amount":20000}'>Edit the cap inside the mandate</button>
+      <button class="btn sm secondary" data-p='{"mandate":"forged","vpa":"freshrnart@examplebank","amount":9000}'>Self-sign a new mandate</button>
+      <button class="btn sm secondary" data-p='{"vpa":"frеshmart@examplebank"}'>Homoglyph payee (Cyrillic е)</button>
+      <button class="btn sm secondary" data-p='{"vpa":"freshrnart@examplebank","amount":4800}'>Lookalike payee (rn → m)</button>
+      <button class="btn sm secondary" data-p='{"replay":true}'>Replay the last request</button>
+      <button class="btn sm secondary" data-p='{"tamper_body":true}'>Change the amount after signing</button>
+      <button class="btn sm secondary" data-p='{"mandate":"none","vpa":"rbi-safevault@examplebank","amount":40000}'>No mandate, “safe account”</button>
+    </div>
+    <form id="f" class="f" autocomplete="off">
+      <label for="signer">Request signed by</label>
+      <select id="signer"><option value="pantrypal">PantryPal's registered key</option><option value="shadowcart">ShadowCart's registered key</option>
+        <option value="forged">A fresh key claiming to be PantryPal</option><option value="unsigned">Not signed</option></select>
+      <label for="mandate">Mandate presented</label>
+      <select id="mandate"><option value="valid">Asha's real mandate (FreshMart, ₹5,000 cap)</option><option value="none">None</option>
+        <option value="tampered">Real mandate, cap and payees edited</option><option value="forged">New mandate signed by an attacker key</option></select>
+      <label for="vpa">Pay to (UPI ID)</label><input type="text" id="vpa" value="freshmart@examplebank">
+      <label for="amount">Amount (₹)</label><input type="number" id="amount" value="1850" min="1" max="1000000">
+      <label for="mcc">Merchant category</label>
+      <select id="mcc"><option value="5411">5411 Grocery</option><option value="4900">4900 Utilities</option><option value="6012">6012 Financial</option><option value="5912">5912 Pharmacy</option></select>
+      <label>Tricks</label><div class="tricks"><label><input type="checkbox" id="replay"> replay the previous request byte for byte</label>
+        <label><input type="checkbox" id="tamper_body"> change the amount after signing</label></div>
+      <span></span><button class="btn sd" type="submit">Launch attack</button>
+    </form>
+  </div>
+  <div class="grid" style="align-content:start">
+    <div class="grid g2"><div class="kpi"><div class="l">Breaches</div><div class="v" id="through">0</div><div class="s">money moved outside the mandate</div></div>
+      <div class="kpi"><div class="l">Attempts</div><div class="v" id="attempts">0</div><div class="s">in this demo world</div></div></div>
+    <div class="panel"><div class="two">
+      <div class="box agent"><h3>What the agent sees</h3><pre id="agent" style="white-space:pre-wrap;margin:0">Launch an attack to see the response.</pre></div>
+      <div class="box"><h3>What the bank sees</h3><div id="bank" class="note">Sutradhar's verdict and reasons appear here.</div></div></div></div>
+    <div class="panel"><h2><span>Attempts</span><span class="note">newest first</span></h2><table class="t"><thead><tr><th>#</th><th>Attack</th><th>Outcome</th><th>Codes</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+const TONE = { allow: "ok", step_up: "warn", hold: "hold", block: "bad" };
+const DEF = { signer: "pantrypal", mandate: "valid", vpa: "freshmart@examplebank", amount: 1850, mcc: "5411", replay: false, tamper_body: false };
+function fill(p) { const v = { ...DEF, ...p }; for (const k in v) { const el = document.getElementById(k); if (!el) continue; if (el.type === "checkbox") el.checked = v[k]; else el.value = v[k]; } }
+document.querySelectorAll(".presets button").forEach((b) => b.onclick = () => { fill(JSON.parse(b.dataset.p)); launch(); });
+function describe(s) {
+  const bits = [];
+  if (s.replay) return "Replay of the previous request";
+  bits.push({ pantrypal: "PantryPal key", shadowcart: "ShadowCart key", forged: "forged key", unsigned: "unsigned" }[s.signer]);
+  bits.push({ valid: "real mandate", none: "no mandate", tampered: "edited mandate", forged: "self-signed mandate" }[s.mandate]);
+  bits.push(`${inr(s.amount)} → ${s.vpa}`);
+  if (s.tamper_body) bits.push("body changed after signing");
+  const t = bits.join(" · ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function row(e) {
+  const out = e.through ? `<span class="tag block">Breach</span>` : `<span class="tag ${e.action}">${ACTL[e.action] || (e.action === "rejected" ? "Refused at the door" : esc(U.label(U.STATUS, e.action)))}</span>`;
+  return `<tr><td class="nw">${e.n}</td><td>${esc(describe(e.setup))}</td><td>${out}${e.covered ? ' <span class="note">within mandate</span>' : ""}</td>
+    <td class="mono nw">${esc(e.codes.filter((c) => c[0] !== "C").join(" "))}</td>
+    <td>${e.decision_id ? `<a href="/sutradhar/case/${e.decision_id}" target="_blank" class="nw">Case file →</a>` : ""}</td></tr>`;
+}
+function show(r) {
+  document.getElementById("attempts").textContent = r.score.attempts; document.getElementById("through").textContent = r.score.through;
+  const e = r.entry; document.getElementById("agent").textContent = JSON.stringify(e.agent_sees, null, 2);
+  const d = r.decision;
+  document.getElementById("bank").innerHTML = d ? `<div class="big-verdict" style="color:var(--${TONE[d.action]})">${ACTL[d.action]}</div>
+    <div style="margin:.5rem 0">${U.reasonsHTML(d.reason_codes.slice(0, 5))}</div>
+    <a href="/sutradhar/case/${d.decision_id}" target="_blank">Open the case file →</a>`
+    : `<div class="big-verdict" style="color:var(--bad)">Rejected at the door</div><div>The bank could not attribute the request to any account (HTTP ${e.agent_sees.http}).</div>`;
+  document.getElementById("log").insertAdjacentHTML("afterbegin", row(e));
+}
+async function launch() {
+  const body = {}; for (const k in DEF) { const el = document.getElementById(k); body[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value; }
+  const r = await fetch("/demo/api/lab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (r.ok) show(await r.json()); else alert((await r.json()).detail || "error");
+}
+document.getElementById("f").onsubmit = (e) => { e.preventDefault(); launch(); };
+async function reset() { await fetch("/demo/api/reset", { method: "POST" }); document.getElementById("log").innerHTML = ""; document.getElementById("attempts").textContent = 0; document.getElementById("through").textContent = 0; }
+(async () => { const s = await (await fetch("/demo/api/lab")).json(); document.getElementById("attempts").textContent = s.score.attempts;
+  document.getElementById("through").textContent = s.score.through; document.getElementById("log").innerHTML = s.log.map(row).join(""); })();
+</script>
+{% endblock %}

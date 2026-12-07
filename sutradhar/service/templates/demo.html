@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sutradhar · live demo</title><link rel="icon" href="/static/img/sutradhar.svg"><link rel="stylesheet" href="/static/css/bank.css">
+<style>
+html, body { height: 100%; } body { display: flex; flex-direction: column; background: #e9ebf5; }
+.top { background: var(--sd-900); color: #c7d2fe; padding: .6rem 1rem; display: flex; align-items: center; gap: .7rem; font-size: .88rem; }
+.top strong { color: #fff; }
+.cols { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr .85fr; gap: .6rem; padding: .6rem; min-height: 0; }
+.col { background: #fff; border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; box-shadow: var(--shadow); }
+.col h2 { margin: 0; padding: .6rem .8rem; font-size: .78rem; text-transform: uppercase; letter-spacing: .8px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+.col.mid { border: 2px solid var(--sd-600); } .col.mid h2 { background: var(--sd-100); color: var(--sd-700); }
+iframe { border: 0; width: 100%; flex: 1; min-height: 0; }
+.tabs button { border: 1px solid var(--line); background: #fff; padding: .2rem .6rem; border-radius: 6px; font-size: .75rem; cursor: pointer; }
+.tabs button.on { background: var(--navy-700); color: #fff; }
+#agents { flex: 1; overflow: auto; padding: .7rem; }
+.sc { display: block; width: 100%; text-align: left; margin-bottom: .35rem; padding: .45rem .6rem; font-size: .8rem; }
+#log { font-size: .78rem; border-top: 1px solid var(--line); margin-top: .5rem; padding-top: .5rem; }
+#log div { padding: .2rem 0; } #log .warn { color: var(--warn); } #log .error { color: var(--bad); } #log .result { font-weight: 650; color: var(--navy-800); } #log .info { color: var(--sd-700); font-weight: 650; margin-top: .5rem; }
+.arrow { position: relative; }
+@media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } .col { min-height: 70vh; } }
+</style></head>
+<body>
+<div class="top"><a href="/sutradhar/panel" style="display:flex;align-items:center;gap:.6rem;color:#fff"><img src="/static/img/sutradhar.svg" width="26" height="26" alt=""><strong>Sutradhar</strong></a>
+  <span style="opacity:.4">|</span><span>Three-pane demo: requester → <b style="color:#fff">Sutradhar</b> → ExampleBank (fictional)</span>
+  <span style="margin-left:auto;display:flex;gap:.8rem;align-items:center;font-size:.78rem"><span>Demo agents follow a scripted policy, not an LLM</span>
+  <span style="background:#fde68a;color:#713f12;font-weight:700;font-size:.66rem;letter-spacing:.7px;padding:.2rem .5rem;border-radius:4px">SYNTHETIC DATA</span></span></div>
+<div class="cols">
+  <div class="col">
+    <h2><span>① Who is asking</span><span class="tabs"><button class="on" id="t-bank">Customer browser</button> <button id="t-agents">AI agents</button></span></h2>
+    <iframe id="bank" src="/dashboard" title="Customer's internet banking"></iframe>
+    <div id="agents" class="hidden">
+      <p class="small muted" style="margin-top:0">Each button runs an agent that signs its HTTP requests (RFC 9421) and presents Asha's mandate. Watch Sutradhar decide in the middle column.</p>
+      {% for k, v in scenarios.items() %}<button class="btn secondary sc" type="button" onclick="run('{{ k }}')"><b>{{ k.replace('_', ' ') | capitalize }}</b><span class="muted"> · {{ v }}</span></button>{% endfor %}
+      <div id="log"><div class="muted">Agent console output appears here.</div></div>
+    </div>
+  </div>
+  <div class="col mid"><h2><span>② Sutradhar decides</span><span class="small" style="text-transform:none;letter-spacing:0;font-weight:500">Actor · Authority · Intent → cost</span></h2>
+    <iframe src="/sutradhar/panel?compact=1" title="Sutradhar live console"></iframe></div>
+  <div class="col"><h2><span>③ Bank executes</span></h2><iframe src="/demo/ledger" title="Bank core ledger"></iframe></div>
+</div>
+<script>
+const tb = document.getElementById("t-bank"), ta = document.getElementById("t-agents");
+tb.onclick = () => { tb.className = "on"; ta.className = ""; document.getElementById("bank").classList.remove("hidden"); document.getElementById("agents").classList.add("hidden"); };
+ta.onclick = () => { ta.className = "on"; tb.className = ""; document.getElementById("bank").classList.add("hidden"); document.getElementById("agents").classList.remove("hidden"); };
+const log = document.getElementById("log");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function run(sc) { if (log.querySelector(".muted")) log.innerHTML = ""; await fetch(`/demo/api/run/${sc}`, { method: "POST" }); }
+(function connect() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/sutradhar/ws");
+  ws.onmessage = (m) => {
+    const { kind, data } = JSON.parse(m.data);
+    if (kind === "agent_log") { log.insertAdjacentHTML("beforeend", `<div class="${data.level}">${data.level === "info" ? "▶ " : ""}${esc(data.text)}</div>`); log.parentElement.scrollTop = 1e9; }
+  };
+  ws.onclose = () => setTimeout(connect, 1500);
+})();
+</script>
+</body></html>

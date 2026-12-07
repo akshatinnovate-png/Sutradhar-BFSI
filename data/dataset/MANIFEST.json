@@ -1,0 +1,37 @@
+{
+  "sessions": 1600,
+  "seed": 7,
+  "by_segment_and_provenance": {
+    "llm_in_mandate": {
+      "real-browser": 65,
+      "simulated": 335
+    },
+    "scripted": {
+      "real-browser": 124,
+      "simulated": 176
+    },
+    "hard": {
+      "real-browser": 90,
+      "simulated": 60
+    },
+    "llm_malicious": {
+      "real-browser": 46,
+      "simulated": 404
+    },
+    "unseen": {
+      "real-browser": 51,
+      "simulated": 129
+    },
+    "human": {
+      "simulated": 120
+    }
+  },
+  "fraud": 830,
+  "splits": {
+    "train": 816,
+    "val": 283,
+    "cal": 171,
+    "test": 330
+  },
+  "note": "Rows with provenance 'simulated' come from the behaviour simulator. Results on them validate the pipeline; they are not evidence about real humans or real agents."
+}
