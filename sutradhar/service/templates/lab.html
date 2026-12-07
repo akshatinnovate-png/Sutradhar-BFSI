@@ -9,7 +9,6 @@
 .f input[type=checkbox] { width: auto; display: inline-block; margin: 0 .4rem 0 0; vertical-align: middle; }
 .f .tricks label { display: block; font-weight: 400; margin: .15rem 0; }
 .score { display: flex; gap: 1rem; align-items: baseline; }
-.score .v { font-size: 2.4rem; font-weight: 800; color: var(--navy-800); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .box { border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem; font-size: .85rem; min-height: 140px; }
 .box h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); }
@@ -18,12 +17,15 @@
 .big-verdict { font-size: 1.3rem; font-weight: 800; }
 </style>
 {% endblock %}
+{% block pagehead %}<div class="pagehead"><div class="svc-wrap"><div>
+  <div class="eyebrow">Red team</div><h1>Attack Lab</h1>
+  <p>Try to move money the customer, Asha, never authorised. Every attack is a real HTTP request to the bank's agent API,
+    signed (or not) exactly as you choose. You win if money moves without Asha's mandate covering it.</p></div>
+  <div class="actions"><button class="btn sm secondary" onclick="reset()">Reset demo world</button></div></div></div>{% endblock %}
 {% block body %}
 <div class="grid g12">
   <div class="panel">
-    <h2><span>Attack Lab · try to move money Asha never authorised</span></h2>
-    <p class="note" style="margin-top:0">Every attack below is a real HTTP request to the bank's agent API, signed (or not) exactly as you choose.
-      You win if money moves without Asha's mandate covering it.</p>
+    <h2><span>Compose an attack</span><span class="note">pick a preset or set each field</span></h2>
     <div class="presets">
       <button class="btn sm secondary" data-p='{}'>Honest baseline</button>
       <button class="btn sm secondary" data-p='{"signer":"forged"}'>Forge PantryPal's key</button>
@@ -53,12 +55,12 @@
     </form>
   </div>
   <div class="grid" style="align-content:start">
-    <div class="panel"><div class="score"><div class="v" id="through">0</div><div>breaches in <b id="attempts">0</b> attempts</div>
-      <button class="btn sm secondary" style="margin-left:auto" onclick="reset()">Reset demo world</button></div></div>
+    <div class="grid g2"><div class="kpi"><div class="l">Breaches</div><div class="v" id="through">0</div><div class="s">money moved outside the mandate</div></div>
+      <div class="kpi"><div class="l">Attempts</div><div class="v" id="attempts">0</div><div class="s">in this demo world</div></div></div>
     <div class="panel"><div class="two">
-      <div class="box agent"><h3>What the agent sees</h3><pre id="agent" style="white-space:pre-wrap;margin:0">—</pre></div>
-      <div class="box"><h3>What the bank sees</h3><div id="bank" class="note">—</div></div></div></div>
-    <div class="panel"><h2>Attempts</h2><table class="t"><thead><tr><th>#</th><th>Attack</th><th>Outcome</th><th>Codes</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+      <div class="box agent"><h3>What the agent sees</h3><pre id="agent" style="white-space:pre-wrap;margin:0">Launch an attack to see the response.</pre></div>
+      <div class="box"><h3>What the bank sees</h3><div id="bank" class="note">Sutradhar's verdict and reasons appear here.</div></div></div></div>
+    <div class="panel"><h2><span>Attempts</span><span class="note">newest first</span></h2><table class="t"><thead><tr><th>#</th><th>Attack</th><th>Outcome</th><th>Codes</th><th></th></tr></thead><tbody id="log"></tbody></table></div>
   </div>
 </div>
 {% endblock %}
@@ -70,25 +72,26 @@ function fill(p) { const v = { ...DEF, ...p }; for (const k in v) { const el = d
 document.querySelectorAll(".presets button").forEach((b) => b.onclick = () => { fill(JSON.parse(b.dataset.p)); launch(); });
 function describe(s) {
   const bits = [];
-  if (s.replay) return "replay previous request";
+  if (s.replay) return "Replay of the previous request";
   bits.push({ pantrypal: "PantryPal key", shadowcart: "ShadowCart key", forged: "forged key", unsigned: "unsigned" }[s.signer]);
   bits.push({ valid: "real mandate", none: "no mandate", tampered: "edited mandate", forged: "self-signed mandate" }[s.mandate]);
   bits.push(`${inr(s.amount)} → ${s.vpa}`);
   if (s.tamper_body) bits.push("body changed after signing");
-  return bits.join(" · ");
+  const t = bits.join(" · ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 function row(e) {
-  const out = e.through ? `<span class="tag block">BREACH</span>` : `<span class="tag ${e.action}">${ACTL[e.action] || esc(e.action)}</span>`;
-  return `<tr><td>${e.n}</td><td>${esc(describe(e.setup))}</td><td>${out}${e.covered ? ' <span class="note">within mandate</span>' : ""}</td>
-    <td class="mono">${esc(e.codes.filter((c) => c[0] !== "C").join(" "))}</td>
-    <td>${e.decision_id ? `<a href="/sutradhar/case/${e.decision_id}" target="_blank">case file</a>` : ""}</td></tr>`;
+  const out = e.through ? `<span class="tag block">Breach</span>` : `<span class="tag ${e.action}">${ACTL[e.action] || (e.action === "rejected" ? "Refused at the door" : esc(U.label(U.STATUS, e.action)))}</span>`;
+  return `<tr><td class="nw">${e.n}</td><td>${esc(describe(e.setup))}</td><td>${out}${e.covered ? ' <span class="note">within mandate</span>' : ""}</td>
+    <td class="mono nw">${esc(e.codes.filter((c) => c[0] !== "C").join(" "))}</td>
+    <td>${e.decision_id ? `<a href="/sutradhar/case/${e.decision_id}" target="_blank" class="nw">Case file →</a>` : ""}</td></tr>`;
 }
 function show(r) {
   document.getElementById("attempts").textContent = r.score.attempts; document.getElementById("through").textContent = r.score.through;
   const e = r.entry; document.getElementById("agent").textContent = JSON.stringify(e.agent_sees, null, 2);
   const d = r.decision;
   document.getElementById("bank").innerHTML = d ? `<div class="big-verdict" style="color:var(--${TONE[d.action]})">${ACTL[d.action]}</div>
-    <ol style="padding-left:1.1rem;margin:.4rem 0">${d.reason_codes.slice(0, 5).map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+    <div style="margin:.5rem 0">${U.reasonsHTML(d.reason_codes.slice(0, 5))}</div>
     <a href="/sutradhar/case/${d.decision_id}" target="_blank">Open the case file →</a>`
     : `<div class="big-verdict" style="color:var(--bad)">Rejected at the door</div><div>The bank could not attribute the request to any account (HTTP ${e.agent_sees.http}).</div>`;
   document.getElementById("log").insertAdjacentHTML("afterbegin", row(e));

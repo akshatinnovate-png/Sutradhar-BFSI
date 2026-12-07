@@ -23,6 +23,7 @@ from .crypto import httpsig, jws, keys
 from .crypto.keys import load_public_jwk
 from .demo import agents as demo_agents
 from .mandates import MCC_LABELS, build_payload, draft_from_instruction
+from . import present
 from .payee import principal_ref
 from .seed import _history, seed
 from .store import Store, check_password, new_id
@@ -32,7 +33,8 @@ app = FastAPI(title="Sutradhar · ExampleBank demo", docs_url="/sutradhar/docs",
 app.add_middleware(SessionMiddleware, secret_key=config.SESSION_SECRET, session_cookie="eb_session", same_site="lax")
 app.mount("/static", StaticFiles(directory=HERE / "bank" / "static"), name="static")
 templates = Jinja2Templates(directory=[str(HERE / "bank" / "templates"), str(HERE / "service" / "templates")])
-templates.env.globals.update(probe_pad=probes.pad, MCC_LABELS=MCC_LABELS)
+templates.env.globals.update(probe_pad=probes.pad, MCC_LABELS=MCC_LABELS, FMT=present.js_constants(),
+                             ACTOR=present.ACTOR_LABELS, FAMILIES=present.REASON_FAMILIES)
 
 store: Store = seed()
 app.state.store = store
@@ -64,7 +66,13 @@ def _fmt_time(ts) -> str:
 
 from .payee import reveal as _reveal  # noqa: E402
 
-templates.env.filters.update(inr=_fmt_inr, when=_fmt_time, reveal=_reveal)
+templates.env.filters.update(
+    inr=_fmt_inr, rs=lambda x: _fmt_inr(x)[:-3] if str(_fmt_inr(x)).endswith('.00') else _fmt_inr(x),
+    day=lambda ts: datetime.fromtimestamp(float(ts), tz=config.IST).strftime('%d %b %Y'), when=_fmt_time, reveal=_reveal, pct=present.pct, plural=present.plural,
+    reason=present.split_reason, model_label=present.model_label,
+    actor=lambda k: present.label(present.ACTOR_LABELS, k), action=lambda k: present.label(present.ACTION_PAST, k),
+    status=lambda k: present.label(present.STATUS_LABELS, k), channel=lambda k: present.label(present.CHANNEL_LABELS, k),
+    authority=lambda k: present.label(present.AUTHORITY_LABELS, k))
 
 
 # --------------------------------------------------------------------------- live hub
@@ -109,6 +117,9 @@ def _page(request: Request, name: str, **ctx) -> HTMLResponse:
         "L": lambda text: probes.label(probe, text), "PA": lambda where: probes.attrs(probe, where),
         "approvals_count": len(store.pending_approvals(user["id"])) if user else 0,
         "study": (sess or {}).get("meta", {}).get("study"),
+        "login_at": request.session.get("login_at"),
+        "payee_names": {p["vpa"]: p["nickname"] for p in store.principal_payees(user["id"])} if user else {},
+        "now": time.time(),
     }
     base.update(ctx)
     return templates.TemplateResponse(request, name, base)
@@ -166,6 +177,7 @@ async def login(request: Request):
         return RedirectResponse("/login?error=1", status_code=303)
     sid = _ensure_sid(request)
     request.session["pid"] = user["id"]
+    request.session["login_at"] = time.time()
     store._exec("UPDATE sessions SET principal_id=? WHERE id=?", user["id"], sid)
     return RedirectResponse(str(form.get("next") or "/dashboard"), status_code=303)
 
@@ -749,7 +761,7 @@ async def score_api(body: ScoreIn):
 
 @app.get("/sutradhar/panel", response_class=HTMLResponse, include_in_schema=False)
 async def panel(request: Request, compact: int = 0):
-    return templates.TemplateResponse(request, "panel.html", {"request": request, "compact": bool(compact)})
+    return templates.TemplateResponse(request, "panel.html", {"request": request, "compact": bool(compact), "nav": "console"})
 
 
 @app.get("/sutradhar/api/decisions", tags=["sutradhar"])

@@ -1,18 +1,22 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>ExampleBank core ledger</title><link rel="stylesheet" href="/static/css/bank.css">
-<style>body{background:#fff} .acct{padding:.8rem 1rem;border-bottom:1px solid var(--line)} .acct h3{display:flex;justify-content:space-between} .acct td{padding:.4rem .25rem;font-size:.78rem} .acct td.mono{word-break:break-all}</style></head>
+<style>body{background:#fff} .acct{padding:.8rem 1rem;border-bottom:1px solid var(--line)} .acct h3{display:flex;justify-content:space-between;align-items:baseline;font-size:.95rem}
+.acct h3 .bal{font-variant-numeric:tabular-nums} .acct table{table-layout:fixed} .acct td{padding:.42rem .25rem;font-size:.76rem;vertical-align:middle}
+.acct td.vpa{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .acct .chip{font-size:.68rem;padding:.08rem .45rem}</style></head>
 <body>
 <div style="background:var(--navy-800);color:#fff;padding:.7rem 1rem;display:flex;gap:.6rem;align-items:center">
-  <img src="/static/img/examplebank.svg" width="28" height="28" alt=""><strong>ExampleBank · core ledger</strong><span class="small" style="margin-left:auto;color:#c9d6e8">executes only what Sutradhar allows</span></div>
+  <img src="/static/img/examplebank.svg" width="28" height="28" alt=""><div><strong>Core banking ledger</strong><div class="small" style="color:#c9d6e8">ExampleBank (fictional) · executes only what Sutradhar allows</div></div></div>
 <div id="accts"></div>
+<script>window.SD_FMT = {{ FMT | tojson }};</script>
 <script>
+const ST = SD_FMT.status;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const inr = (x) => "₹" + Number(x).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 async function load() {
   const r = await fetch("/demo/api/ledger").then((x) => x.json());
-  document.getElementById("accts").innerHTML = r.accounts.map((a) => `<div class="acct"><h3><span>${esc(a.name)} <span class="small muted">${a.account}</span></span><span>${inr(a.balance)}</span></h3>
-    <table><tbody>${a.txns.map((t) => `<tr><td class="small">${new Date(t.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</td><td class="small">${t.channel === "agent" ? `<span class="chip agent">${esc(t.agent || "unsigned")}</span>` : "online"}</td>
-    <td class="small mono">${esc(t.vpa)}</td><td><span class="chip ${t.status}">${t.status.replace(/_/g, " ")}</span></td><td class="num small">${inr(t.amount)}</td></tr>`).join("") || '<tr><td class="muted small">No payments in the last 24 h.</td></tr>'}</tbody></table></div>`).join("");
+  document.getElementById("accts").innerHTML = r.accounts.map((a) => `<div class="acct"><h3><span>${esc(a.name)} <span class="small muted">${a.account}</span></span><span class="bal">${inr(a.balance)}</span></h3>
+    <table><colgroup><col style="width:42px"><col style="width:92px"><col><col style="width:118px"><col style="width:82px"></colgroup><tbody>${a.txns.map((t) => `<tr><td>${new Date(t.created_at * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}</td><td>${t.channel === "agent" ? `<span class="chip agent">${esc(t.agent || "Unsigned agent")}</span>` : `<span class="chip neutral">Customer</span>`}</td>
+    <td class="vpa mono" title="${esc(t.vpa)}">${esc(t.vpa.endsWith("@examplebank") ? t.vpa.split("@")[0] : t.vpa)}</td><td><span class="chip ${t.status}">${esc(ST[t.status] || t.status)}</span></td><td class="num">${inr(t.amount)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted small">No payments in the last 24 h.</td></tr>'}</tbody></table></div>`).join("");
 }
 load();
 (function connect() {

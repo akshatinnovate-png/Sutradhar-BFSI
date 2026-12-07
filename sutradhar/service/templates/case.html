@@ -2,97 +2,104 @@
 {% block title %}Case file {{ d.decision_id }}{% endblock %}
 {% block head %}
 <style>
-.hdr { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; }
-.hdr .big { font-size: 1.5rem; font-weight: 750; }
-.verdict { padding: .5rem 1rem; border-radius: 10px; font-weight: 750; font-size: 1.15rem; }
+.verdict { padding: .45rem 1rem; border-radius: 8px; font-weight: 700; font-size: 1rem; white-space: nowrap; }
+.cf-change td { background: #fffbea; }
 .verdict.allow { background: var(--ok-bg); color: var(--ok); } .verdict.step_up { background: var(--warn-bg); color: var(--warn); }
 .verdict.hold { background: var(--hold-bg); color: var(--hold); } .verdict.block { background: var(--bad-bg); color: var(--bad); }
-.reasons li { margin-bottom: .35rem; font-size: .88rem; } .reasons li b { color: var(--navy-800); }
 #stage { width: 100%; aspect-ratio: 16 / 10; background: #fbfbfe; border: 1px solid #e3e4fb; border-radius: 10px; display: block; }
 .ctl { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; font-size: .8rem; flex-wrap: wrap; }
 .tl { height: 26px; position: relative; background: #f1f2f8; border-radius: 6px; overflow: hidden; }
 .tl i { position: absolute; top: 4px; bottom: 4px; width: 2px; }
-.cost { display: grid; grid-template-columns: 80px 1fr 80px; gap: .3rem .6rem; align-items: center; font-size: .82rem; }
+.cost { display: grid; grid-template-columns: 120px 1fr 90px; gap: .3rem .6rem; align-items: center; font-size: .82rem; }
 .cost .b { height: 12px; border-radius: 4px; background: #c7d2fe; } .cost .b.min { background: var(--sd-600); }
 .sweep { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; font-size: .7rem; text-align: center; }
-.sweep div { padding: .35rem .1rem; border-radius: 5px; }
+.sweep div { padding: .4rem .1rem; border-radius: 5px; line-height: 1.25; }
 </style>
 {% endblock %}
+{% block pagehead %}{% set amt = d.amount_inr | inr if d.amount_inr else None %}
+<div class="pagehead"><div class="svc-wrap">
+  <div><div class="eyebrow">Case file · <span class="mono">{{ d.decision_id }}</span></div>
+    <h1>{% if amt %}{{ amt }} <span class="muted" style="font-weight:500">to</span> <span class="mono" style="font-size:1.1rem">{{ d.payee | reveal }}</span>{% else %}Account opening application{% endif %}</h1>
+    <p>{{ d.principal or 'New applicant' }} · {% if d.channels.authority.agent %}{{ d.channels.authority.agent.name }} ({{ d.agent_class | actor }}){% else %}{{ d.agent_class | actor }}{% endif %} · {{ d.channel | channel }} · {{ d.ts | when }} IST</p></div>
+  <div class="actions"><span class="verdict {{ d.action }}">{{ d.action | action }}</span></div>
+</div></div>{% endblock %}
 {% block body %}
-<div class="panel" style="margin-bottom:1rem">
-  <div class="hdr">
-    <div class="verdict {{ d.action }}">{{ {'allow':'Allowed','step_up':'Step-up','hold':'Held','block':'Blocked'}[d.action] }}</div>
-    <div><div class="big">{{ d.amount_inr | inr if d.amount_inr else 'Account opening' }}{% if d.payee %} → <span class="mono">{{ d.payee | reveal }}</span>{% endif %}</div>
-      <div class="note">{{ d.principal or 'new applicant' }} · {{ d.channel }} · {{ d.agent_class.replace('_', ' ') }} · {{ d.ts | when }} · decision <span class="mono">{{ d.decision_id }}</span></div></div>
-    <div style="margin-left:auto;text-align:right"><div class="big">{{ '%.3f' % (d.p_fraud * 100) }}%</div><div class="note">calibrated fraud probability · trust {{ d.trust_score }}/100</div>
-      <div class="note">model {{ d.model }} · {{ d.latency_ms }} ms</div></div>
-  </div>
+<div class="grid g4" style="margin-bottom:1rem">
+  <div class="kpi"><div class="l">Estimated fraud risk</div><div class="v">{{ d.p_fraud | pct }}</div><div class="s">calibrated probability{% if d.rule_floor %} · rule floor {{ d.rule_floor | pct }}{% endif %}</div></div>
+  <div class="kpi"><div class="l">Trust score</div><div class="v">{{ d.trust_score }}<span class="note"> / 100</span></div>
+    <div class="meter"><i style="width:{{ d.trust_score }}%;background:{{ 'var(--ok)' if d.trust_score >= 80 else 'var(--warn)' if d.trust_score >= 50 else 'var(--bad)' }}"></i></div></div>
+  <div class="kpi"><div class="l">Cost-optimal action</div><div class="v" style="font-size:1.3rem">{{ d.cost_optimal_action | action }}</div>
+    <div class="s">{% if d.cost_optimal_action != d.action %}changed to <b>{{ d.action | action | lower }}</b> by a safety floor{% else %}matches the final decision{% endif %}</div></div>
+  <div class="kpi"><div class="l">Decided in</div><div class="v">{{ '%.1f' % d.latency_ms }}<span class="note"> ms</span></div><div class="s">{{ d.model | model_label }}</div></div>
 </div>
 
 <div class="grid g12">
   <div class="grid" style="align-content:start">
-    <div class="panel"><h2>Why · ranked reasons</h2>
-      <ol class="reasons" style="padding-left:1.2rem;margin:0">{% for r in d.reason_codes %}<li><b>{{ r.split(':')[0] }}</b>{{ r[r.split(':')[0]|length:] }}</li>{% endfor %}</ol>
-      <p class="note">The agent saw only the outcome. Reason codes stay with the bank: they would teach an attacker what to change.</p></div>
+    <div class="panel"><h2><span>Why · ranked reasons</span><span class="note">{{ d.reason_codes | length }} on file</span></h2>
+      <ul class="reasons">{% for r in d.reason_codes %}{% set c, t = r | reason %}<li data-k="{{ c[:1] }}">{% if c %}<span class="rc" title="{{ FAMILIES.get(c[:1], '') }}">{{ c }}</span>{% endif %}<span>{{ t }}</span></li>{% endfor %}</ul>
+      <p class="callout">The agent saw only the outcome. Reason codes stay with the bank: they would teach an attacker what to change.</p></div>
+
+    <div class="panel"><h2><span>What would have changed the decision</span><span class="note">counterfactuals</span></h2>
+      <table class="t"><thead><tr><th>If…</th><th class="num">Risk</th><th class="num">Change</th><th>Action</th></tr></thead><tbody id="cf"><tr><td colspan="4" class="note">Loading…</td></tr></tbody></table>
+      <p class="note" style="margin-bottom:0">Each row changes one fact and re-runs the model, the expert-rule floor and the safety floors. Highlighted rows change the outcome.</p></div>
 
     <div class="panel" id="replay-panel"><h2><span>Session replay</span><span class="note" id="rp-meta"></span></h2>
       <div id="replay-empty" class="note">No browser session: this request came over the signed agent API, so there is no pointer or keyboard trace to replay.</div>
       <div id="replay" class="hidden">
         <canvas id="stage" width="1360" height="850"></canvas>
         <div class="ctl"><button class="btn sm sd" id="play">▶ Replay</button>
-          <label>speed <select id="speed"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>×</label>
+          <label>Speed <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
           <span id="clock" class="mono"></span><span id="page" class="mono"></span>
           <span class="note" style="margin-left:auto">● click · ▮ key (class only, never the key) · line = pointer path</span></div>
         <div class="tl" id="tl"></div>
         <p class="note">Only privacy-safe events are recorded: positions, timings, key class and key distance. Never key values, field contents or passwords.</p>
       </div></div>
-
-    <div class="panel"><h2><span>What would have changed the decision</span><span class="note">counterfactuals</span></h2>
-      <table class="t"><thead><tr><th>If…</th><th>p(fraud)</th><th>Action</th></tr></thead><tbody id="cf"><tr><td colspan="3" class="note">Loading…</td></tr></tbody></table>
-      <p class="note">Each row changes one fact and re-runs the model, the expert-rule floor and the safety floors. ← marks a different outcome.</p></div>
   </div>
 
   <div class="grid" style="align-content:start">
-    <div class="panel"><h2>Three channels</h2>
+    <div class="panel"><h2><span>Three channels</span><span class="note">effect on risk</span></h2>
       <div class="grid g3" style="gap:.5rem">
-        {% for k, label, q in [('actor','Actor','Who is acting?'),('authority','Authority','Were they allowed?'),('intent','Intent','Is it what the customer means?')] %}
-        {% set ch = d.channels[k] %}<div class="kpi" style="padding:.6rem .7rem"><div class="l">{{ label }}</div>
-          <div style="font-weight:700;color:var(--navy-800)">{{ '%+.2f' % ch.log_odds }} <span class="note">log-odds</span></div><div class="note">{{ q }}</div></div>{% endfor %}
+        {% for k, label, q in [('actor','Actor','Who is acting?'),('authority','Authority','Were they allowed?'),('intent','Intent','Does it fit the customer?')] %}
+        {% set lo = d.channels[k].log_odds %}<div class="kpi" style="padding:.6rem .7rem;box-shadow:none"><div class="l">{{ label }}</div>
+          <div style="font-weight:700;margin:.15rem 0;color:{{ 'var(--bad)' if lo > 0.05 else 'var(--ok)' if lo < -0.05 else 'var(--ink-2)' }}">{{ 'Raises risk' if lo > 0.05 else 'Lowers risk' if lo < -0.05 else 'Neutral' }}</div>
+          <div class="note">{{ q }}</div></div>{% endfor %}
       </div>
       {% set a = d.channels.actor %}
-      {% if a.probs %}<p class="small" style="margin:.7rem 0 .2rem"><b>Actor:</b> {% for c, p in a.probs.items() %}{{ c.replace('_',' ') }} {{ '%.0f' % (p*100) }}%{{ ' · ' if not loop.last }}{% endfor %}
-        {% if a.prediction_set is not none %}<br><span class="note">95%-style conformal set: {{ '{' ~ (a.prediction_set | join(', ')) ~ '}' }}{% if a.ood %} · density score {{ a.ood.score }} (threshold {{ a.ood.threshold }}){% endif %}</span>{% endif %}</p>{% endif %}
+      {% if a.probs %}<div style="margin-top:.9rem">{% for c, p in a.probs.items() %}
+        <div style="display:grid;grid-template-columns:110px 1fr 52px;gap:.6rem;align-items:center;font-size:.8rem;margin:.25rem 0">
+          <span>{{ c | actor }}</span><div class="meter" style="margin:0"><i style="width:{{ (p * 100) | round(1) }}%;background:var(--sd-600)"></i></div><span style="text-align:right">{{ p | pct(0) }}</span></div>{% endfor %}
+        {% if a.prediction_set is not none %}<p class="note" style="margin:.4rem 0 0">Conformal prediction set: {{ a.prediction_set | map('actor') | join(', ') if a.prediction_set else 'empty (abstain)' }}{% if a.ood %} · {{ 'outside' if a.ood.score > a.ood.threshold else 'within' }} the training distribution{% endif %}</p>{% endif %}
+      </div>{% endif %}
     </div>
 
-    <div class="panel"><h2>Mandate clauses</h2>
-      {% set au = d.channels.authority %}
-      {% if au.status == 'not_applicable' %}<p class="note">Not an agent payment: no mandate applies.</p>
+    <div class="panel"><h2><span>Mandate clauses</span>{% set au = d.channels.authority %}<span class="note">{{ au.status | authority }}</span></h2>
+      {% if au.status == 'not_applicable' %}<p class="note" style="margin:0">Not an agent payment: no mandate applies.</p>
       {% else %}
         {% set names = {'M8':'Presented by the agent it was issued to','M6':'Within its validity window','M2':'Payee is on the allow-list','M1':'Within the per-payment cap','M3':'Within the rolling cap','M4':'Merchant category allowed','M5':'Within the daily frequency'} %}
-        {% if au.mandate %}<p class="small" style="margin-top:0">“{{ au.mandate.intent }}” · <span class="mono">{{ au.mandate.jti }}</span> · signed {{ (au.mandate.age_s // 3600) }} h ago</p>{% endif %}
+        {% if au.mandate %}<p class="small" style="margin-top:0">“{{ au.mandate.intent }}” <span class="note">· signed {{ (au.mandate.age_s // 3600) | int }} h ago · <span class="mono">{{ au.mandate.jti }}</span></span></p>{% endif %}
         {% for c in ['M8','M6','M2','M1','M3','M4','M5'] %}
-          {% if c in (au.clauses_passed or []) %}<div class="clause"><span class="ok">✓</span>{{ c }} · {{ names[c] }}</div>
-          {% elif c in (au.clauses_failed or []) %}<div class="clause"><span class="no">✗</span>{{ c }} · {{ names[c] }}</div>
-          {% else %}<div class="clause"><span class="note">–</span><span class="note">{{ c }} · {{ names[c] }} (not reached)</span></div>{% endif %}
+          {% if c in (au.clauses_passed or []) %}<div class="clause"><span class="ok">✓</span><span class="code">{{ c }}</span>{{ names[c] }}</div>
+          {% elif c in (au.clauses_failed or []) %}<div class="clause"><span class="no">✗</span><span class="code">{{ c }}</span><b>{{ names[c] }}</b></div>
+          {% else %}<div class="clause note"><span style="width:1rem">–</span><span class="code">{{ c }}</span>{{ names[c] }} (not reached)</div>{% endif %}
         {% endfor %}
-        <p class="note">Status: {{ au.status.replace('_',' ') }}{% if au.reputation %} · key reputation: {{ au.reputation.n }} payments, {{ au.reputation.violations }} violations in 24 h ({{ au.reputation.status }}){% endif %}</p>
+        {% if au.reputation %}<p class="note" style="margin:.5rem 0 0">Agent key, last 24 h: {{ au.reputation.n | plural('payment') }}, {{ au.reputation.violations | plural('violation') }} · {{ au.reputation.status | status }}</p>{% endif %}
       {% endif %}
     </div>
 
-    <div class="panel"><h2><span>Evidence waterfall</span><span class="note">TreeSHAP, log-odds</span></h2>
+    <div class="panel"><h2><span>Evidence waterfall</span><span class="note">TreeSHAP contribution</span></h2>
       <div class="wf" id="wf"></div>
-      <p class="note">Each bar is how much one fact moved the fusion model's log-odds of fraud (right = riskier). {% if d.rule_floor %}Expert-rule floor: {{ '%.3f' % (d.rule_floor*100) }}%{% endif %}</p></div>
+      <div class="wf-axis"><span>← lowers risk</span><span>raises risk →</span></div>
+      <p class="note" style="margin-bottom:0">How much each fact moved the fusion model's fraud score, largest first. Values are in log-odds.</p></div>
 
     <div class="panel"><h2><span>Decision economics</span><span class="note">expected cost per action</span></h2>
       <div class="cost">{% set ec = d.expected_costs %}{% set mx = ec.values() | max %}{% set mn = ec.values() | min %}
-        {% for a in ['allow','step_up','hold','block'] %}<div>{{ {'allow':'Allow','step_up':'Step-up','hold':'Hold','block':'Block'}[a] }}</div>
-          <div><div class="b {{ 'min' if ec[a] == mn }}" style="width:{{ (100 * ec[a] / (mx or 1)) | round(1) }}%"></div></div><div class="mono">{{ ec[a] | inr }}</div>{% endfor %}</div>
-      <p class="note">Cost matrix: step-up ₹20 friction, hold ₹150 review, block ₹500 lost goodwill; share of a fraud still lost 100% / 30% / 10% / 0%.
-        Cost-optimal: <b>{{ d.cost_optimal_action.replace('_','-') }}</b>{% if d.cost_optimal_action != d.action %}, raised or lowered to <b>{{ d.action.replace('_','-') }}</b> by a safety floor (C-codes){% endif %}.</p>
-      <div class="note" style="margin:.4rem 0 .2rem">Same risk, different amounts:</div><div class="sweep" id="sweep"></div>
+        {% for a in ['allow','step_up','hold','block'] %}<div>{{ a | action }}</div>
+          <div><div class="b {{ 'min' if ec[a] == mn }}" style="width:{{ (100 * ec[a] / (mx or 1)) | round(1) }}%"></div></div><div style="text-align:right;font-variant-numeric:tabular-nums">{{ ec[a] | inr }}</div>{% endfor %}</div>
+      <p class="note">Cost matrix: step-up ₹20 friction, hold ₹150 review, block ₹500 lost goodwill; share of a fraud still lost 100% / 30% / 10% / 0%.</p>
+      <div class="note" style="margin:.4rem 0 .3rem">Same risk, different amounts:</div><div class="sweep" id="sweep"></div>
     </div>
 
-    <details class="panel"><summary>Raw decision JSON</summary><pre style="white-space:pre-wrap;font-size:.72rem;max-height:420px;overflow:auto">{{ d | tojson(indent=1) }}</pre></details>
+    <details class="panel"><summary>Raw decision record (JSON)</summary><pre style="white-space:pre-wrap;font-size:.72rem;max-height:420px;overflow:auto;margin:.6rem 0 0">{{ d | tojson(indent=1) }}</pre></details>
   </div>
 </div>
 {% endblock %}
@@ -105,21 +112,37 @@ const BG = { allow: "var(--ok-bg)", step_up: "var(--warn-bg)", hold: "var(--hold
   const r = await (await fetch(`/sutradhar/api/case/${DID}`)).json();
   const d = r.decision;
   // waterfall
+  const FEAT = SD_FMT.features;
+  const fv = (k, v) => {
+    if (v == null) return "";
+    if (k === "amount_log") return inr(Math.pow(10, v));
+    if (k === "prev_payments_log") return String(Math.round(Math.expm1(v)));
+    if (k.startsWith("p_") || k === "amount_to_cap" || k === "agent_violation_rate") return U.pct(v, 0);
+    if (k === "amount_over_p95") return "×" + Number(v).toFixed(1);
+    if (k === "mandate_age_h") return Number(v).toFixed(1) + " h";
+    if (v === 0 || v === 1) return v ? "yes" : "no";
+    return Number.isInteger(v) ? String(v) : Number(v).toFixed(2);
+  };
   const c = Object.entries(d.contributions || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 12);
   const mx = Math.max(0.5, ...c.map((x) => Math.abs(x[1])));
   document.getElementById("wf").innerHTML = c.length ? c.map(([k, v]) => {
-    const w = 50 * Math.abs(v) / mx, left = v >= 0 ? 50 : 50 - w;
-    return `<div class="mono" style="font-size:.75rem">${esc(k)} = ${esc(d.features[k])}</div>
-      <div class="bar"><span class="mid"></span><i style="left:${left}%;width:${w}%;background:${v >= 0 ? "#f87171" : "#34d399"}"></i></div>
-      <div class="mono" style="text-align:right">${v >= 0 ? "+" : ""}${v.toFixed(2)}</div>`;
+    const w = 50 * Math.abs(v) / mx, left = v >= 0 ? 50 : 50 - w, val = fv(k, d.features[k]);
+    return `<div class="f" title="${esc(k)}">${esc(FEAT[k] || k)}${val ? `<small>${esc(val)}</small>` : ""}</div>
+      <div class="bar"><span class="mid"></span><i style="left:${left}%;width:${w}%;background:${v >= 0 ? "#ef6b6b" : "#2fb67c"}"></i></div>
+      <div class="val">${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}</div>`;
   }).join("") : `<div class="note" style="grid-column:1/-1">No model contributions (interim scorer or hard failure).</div>`;
   // counterfactuals
-  document.getElementById("cf").innerHTML = r.counterfactuals.length ? r.counterfactuals.map((x) => `<tr>
-    <td>${esc(x.if)}</td><td class="mono">${(x.p_fraud * 100).toFixed(3)}% <span class="note">(${x.delta >= 0 ? "+" : ""}${(x.delta * 100).toFixed(2)})</span></td>
-    <td><span class="tag ${x.action}">${ACTL[x.action]}</span>${x.changes ? " ←" : ""}</td></tr>`).join("")
-    + (r.counterfactuals.every((x) => !x.changes && Math.abs(x.delta) < 1e-4)
-      ? `<tr><td colspan="3" class="note">Robust decision: several independent red flags each hold the expert-rule floor, so removing any one of them leaves the risk, and the action, unchanged.</td></tr>` : "")
-    : `<tr><td colspan="3" class="note">${d.reason_codes.some((t) => t.startsWith("C0")) ? "A cryptographic or account-holder control failed: no change to the behaviour or payee would alter this block." : "No single change alters the outcome."}</td></tr>`;
+  const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+  const robust = r.counterfactuals.length && r.counterfactuals.every((x) => !x.changes && Math.abs(x.delta) < 1e-4);
+  document.getElementById("cf").innerHTML = !r.counterfactuals.length
+    ? `<tr><td colspan="4" class="note">${d.reason_codes.some((t) => t.startsWith("C0")) ? "A cryptographic or account-holder control failed: no change to the behaviour or payee would alter this block." : "No single change alters the outcome."}</td></tr>`
+    : robust
+    ? `<tr><td colspan="4"><b>Robust decision.</b> <span class="note">Changing any one of these facts leaves the risk (${U.pct(d.p_fraud)}) and the action unchanged,
+        because several independent red flags each hold the expert-rule floor:</span>
+        <ul class="small" style="margin:.4rem 0 0;padding-left:1.1rem">${r.counterfactuals.map((x) => `<li>${esc(cap(x.if))}</li>`).join("")}</ul></td></tr>`
+    : r.counterfactuals.map((x) => `<tr class="${x.changes ? "cf-change" : ""}">
+        <td>${esc(cap(x.if))}</td><td class="num nw">${U.pct(x.p_fraud)}</td><td class="num nw note">${U.pp(x.delta)}</td>
+        <td class="nw"><span class="tag ${x.action}">${ACTL[x.action]}</span></td></tr>`).join("");
   document.getElementById("sweep").innerHTML = r.amount_sweep.map((s) =>
     `<div style="background:${BG[s.action]};color:${COL[s.action]}"><b>${inr(s.amount)}</b><br>${ACTL[s.action]}</div>`).join("");
   // replay
@@ -128,7 +151,7 @@ const BG = { allow: "var(--ok-bg)", step_up: "var(--warn-bg)", hold: "var(--hold
   document.getElementById("replay-empty").classList.add("hidden");
   document.getElementById("replay").classList.remove("hidden");
   const t0 = ev[0].t, T = ev[ev.length - 1].t - t0 || 1;
-  document.getElementById("rp-meta").textContent = `${ev.length} events · ${(T / 1000).toFixed(1)} s · ${ev.filter((e) => e.is_trusted === false).length} synthetic`;
+  document.getElementById("rp-meta").textContent = `${U.plural(ev.length, "event")} · ${(T / 1000).toFixed(1)} s · ${U.plural(ev.filter((e) => e.is_trusted === false).length, "synthetic event")}`;
   document.getElementById("tl").innerHTML = ev.filter((e) => ["click", "keydown", "pageview", "input"].includes(e.type)).map((e) =>
     `<i style="left:${100 * (e.t - t0) / T}%;background:${e.type === "click" ? "var(--sd-600)" : e.type === "pageview" ? "var(--gold-500)" : e.type === "input" && e.input_method === "programmatic" ? "var(--bad)" : "#94a3b8"}"></i>`).join("");
   const cv = document.getElementById("stage"), g = cv.getContext("2d");

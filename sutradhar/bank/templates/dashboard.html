@@ -19,19 +19,19 @@
     <section class="card">
       <h2>Quick actions</h2>
       <div class="quick">
-        <a href="/transfer"><span class="ico">₹</span><span>{{ L("Pay & transfer") }}</span></a>
-        <a href="/payees"><span class="ico">＋</span><span>{{ L("Add payee") }}</span></a>
-        <a href="/agents"><span class="ico">⚙</span><span>{{ L("Delegate to an agent") }}</span></a>
-        <a href="/statement"><span class="ico">≡</span><span>{{ L("Statement") }}</span></a>
+        <a href="/transfer"><span class="ico"><svg><use href="#i-pay"/></svg></span><span>{{ L("Pay & transfer") }}</span></a>
+        <a href="/payees"><span class="ico"><svg><use href="#i-user-plus"/></svg></span><span>{{ L("Add payee") }}</span></a>
+        <a href="/agents"><span class="ico"><svg><use href="#i-agent"/></svg></span><span>{{ L("Delegate to an agent") }}</span></a>
+        <a href="/statement"><span class="ico"><svg><use href="#i-doc"/></svg></span><span>{{ L("Statement") }}</span></a>
       </div>
     </section>
     <section class="card">
       <h2>Recent transactions <a class="small" href="/statement">View all</a></h2>
       <table><thead><tr><th>Date</th><th>Payee</th><th>Channel</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>
       {% for t in txns %}
-        <tr><td>{{ t.created_at | when }}</td><td>{{ t.vpa }}</td>
-          <td>{% if t.channel == 'agent' %}<span class="chip agent">AI agent</span>{% else %}<span class="chip neutral">Online</span>{% endif %}</td>
-          <td><span class="chip {{ t.status }}">{{ t.status.replace('_', ' ') }}</span></td><td class="num">{{ t.amount | inr }}</td></tr>
+        <tr><td class="nw small">{{ t.created_at | when }}</td><td>{% if payee_names.get(t.vpa) %}<strong>{{ payee_names[t.vpa] }}</strong><div class="small muted mono">{{ t.vpa }}</div>{% else %}<span class="mono small">{{ t.vpa }}</span>{% endif %}</td>
+          <td>{% if t.channel == 'agent' %}<span class="chip agent">AI agent</span>{% else %}<span class="chip neutral">You · online</span>{% endif %}</td>
+          <td><span class="chip {{ t.status }}">{{ t.status | status }}</span></td><td class="num">{{ t.amount | inr }}</td></tr>
       {% else %}<tr><td colspan="5" class="muted">No transactions yet.</td></tr>{% endfor %}
       </tbody></table>
     </section>
@@ -41,9 +41,10 @@
       <h2>Delegated AI agents</h2>
       {% for m in mandates[:3] %}
         <div style="padding:.5rem 0;border-bottom:1px solid #eef2f6">
-          <strong>{{ m.agent.name if m.agent else 'Unknown agent' }}</strong> <span class="chip {{ 'allow' if m.status=='active' else 'block' }}">{{ m.status }}</span>
+          <strong>{{ m.agent.name if m.agent else 'Unknown agent' }}</strong> <span class="chip {{ m.status }}">{{ m.status | status }}</span>
           <div class="small muted">“{{ m.payload.intent }}”</div>
-          <div class="small">{{ m.spent | inr }} of {{ m.payload.max_rolling_inr.amount | inr }} used</div>
+          {% set cap = m.payload.max_rolling_inr.amount %}<div class="meter" style="height:5px;border-radius:3px;background:#eef2f6;margin:.35rem 0 .2rem;overflow:hidden"><i style="display:block;height:100%;background:var(--navy-600);width:{{ [100, 100 * m.spent / (cap or 1)] | min | round(1) }}%"></i></div>
+          <div class="small">{{ m.spent | rs }} of {{ m.payload.max_rolling_inr.amount | rs }} used in {{ m.payload.max_rolling_inr.window_days }} days</div>
         </div>
       {% else %}<p class="muted small">No agent can pay on your behalf.</p>{% endfor %}
       <a class="btn secondary" href="/agents" style="margin-top:.8rem">Manage agents</a>

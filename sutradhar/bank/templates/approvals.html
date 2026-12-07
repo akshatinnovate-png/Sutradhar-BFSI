@@ -7,11 +7,11 @@
   <p class="small muted">Sutradhar sends a confirmation to you, never to the agent. A hijacked agent cannot approve its own payment.</p>
   {% for a in items %}
     <div class="card" style="margin:.8rem 0;box-shadow:none" id="ap-{{ a.id }}">
-      <h2>{{ a.amount | inr }} to <span class="mono">{{ a.vpa }}</span>
+      <h2><span>{{ a.amount | inr }} to {% if payee_names.get(a.vpa) %}{{ payee_names[a.vpa] }} <span class="mono small muted">{{ a.vpa }}</span>{% else %}<span class="mono">{{ a.vpa }}</span>{% endif %}</span>
         <span>{% if a.channel == 'agent' %}<span class="chip agent">{{ a.agent.name if a.agent else 'Agent' }}</span>{% endif %}</span></h2>
       <div class="small muted">{{ a.memo }} · requested {{ a.created_at | when }}</div>
       {% if a.decision %}<div style="margin:.7rem 0"><strong class="small">Why Sutradhar asked you</strong>
-        <ul class="reasons">{% for r in a.decision.reason_codes %}<li data-k="{{ r[0] }}">{{ r }}</li>{% endfor %}</ul></div>{% endif %}
+        <ul class="reasons">{% for r in a.decision.reason_codes %}{% set c, t = r | reason %}<li data-k="{{ c[:1] }}">{% if c %}<span class="rc">{{ c }}</span>{% endif %}<span>{{ t }}</span></li>{% endfor %}</ul></div>{% endif %}
       <button class="btn gold" type="button" onclick="resolve('{{ a.id }}','approve')">Approve with security key</button>
       <button class="btn danger" type="button" onclick="resolve('{{ a.id }}','decline')">Decline</button>
       <span class="small" id="msg-{{ a.id }}"></span>

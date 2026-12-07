@@ -11,17 +11,17 @@
   <section class="card">
     <h1>Agents that can pay for you</h1>
     <p class="small muted">Each agent acts only under a <strong>mandate</strong>: a permission slip you sign with your security key. It names the agent's key, the payees, the limits and an expiry. If anyone changes a single character, the signature breaks.</p>
-    <table><thead><tr><th>Agent</th><th>Instruction</th><th>Payees</th><th>Limits</th><th>Valid until</th><th>Used (rolling)</th><th>Status</th><th></th></tr></thead><tbody>
+    <table><thead><tr><th>Agent</th><th>Instruction</th><th>Payees</th><th>Limits</th><th>Valid until</th><th>Used</th><th>Status</th><th></th></tr></thead><tbody>
     {% for m in mandates %}
       <tr>
-        <td><strong>{{ m.agent.name if m.agent else 'Unknown' }}</strong><div class="small muted">{{ m.agent.operator if m.agent }}</div></td>
+        <td class="nw"><strong>{{ m.agent.name if m.agent else 'Unknown' }}</strong><div class="small muted">{{ m.agent.operator if m.agent }}</div></td>
         <td class="small">“{{ m.payload.intent }}”</td>
         <td class="small mono">{% for p in m.payload.payees %}{{ p.vpa }}<br>{% endfor %}</td>
-        <td class="small">{{ m.payload.max_per_txn_inr | inr }} per payment<br>{{ m.payload.max_rolling_inr.amount | inr }} per {{ m.payload.max_rolling_inr.window_days }} days<br>{{ m.payload.max_txn_per_day }} per day · {% for c in m.payload.mcc %}{{ MCC_LABELS.get(c, c) }}{% endfor %}</td>
-        <td class="small">{{ m.exp_ts | when }}</td>
-        <td class="small">{{ m.spent | inr }}</td>
-        <td><span class="chip {{ 'allow' if m.status=='active' else 'block' }}">{{ m.status }}</span></td>
-        <td>{% if m.status == 'active' %}<button class="btn danger" type="button" onclick="revoke('{{ m.jti }}')">Revoke</button>{% endif %}
+        <td class="small nw">{{ m.payload.max_per_txn_inr | rs }} per payment<br>{{ m.payload.max_rolling_inr.amount | rs }} per {{ m.payload.max_rolling_inr.window_days }} days<br>{{ m.payload.max_txn_per_day }} a day · {% for c in m.payload.mcc %}{{ MCC_LABELS.get(c, c) }}{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td class="small nw">{{ m.exp_ts | day }}</td>
+        <td class="small nw">{{ m.spent | rs }}<div class="muted">of {{ m.payload.max_rolling_inr.amount | rs }}</div></td>
+        <td><span class="chip {{ m.status }}">{{ m.status | status }}</span></td>
+        <td class="nw">{% if m.status == 'active' %}<button class="btn danger" style="padding:.35rem .75rem;font-size:.8rem" type="button" onclick="revoke('{{ m.jti }}')">Revoke</button>{% endif %}
             <details class="small"><summary>Signed mandate</summary><div class="mono" style="word-break:break-all;max-width:280px">{{ m.jws[:120] }}…</div><div class="muted">Signed with key {{ m.device_kid[:12] }}…</div></details></td>
       </tr>
     {% else %}<tr><td colspan="8" class="muted">No mandates yet.</td></tr>{% endfor %}

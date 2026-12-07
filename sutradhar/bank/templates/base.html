@@ -9,22 +9,36 @@
 </head>
 <body data-sid="{{ sid }}">
 {{ probe_pad(probe) }}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pay" viewBox="0 0 24 24"><path d="M3 7h13l-3-3M21 17H8l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M18.5 8v6M15.5 11h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v4M9 12h.01M15 12h.01M9.5 15.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v4h4M10 12h5M10 16h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 12l8-8M16 7l2 2M14 9l2 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
 <div class="utility"><div class="wrap">
   <div class="segs"><span class="on">Personal</span><span>Business</span><span>NRI</span><span>Corporate</span></div>
-  <div><a href="/study">Research study</a><a href="/sutradhar/panel" target="_blank" rel="noopener">Security console</a><a href="#" onclick="return false">Help centre</a></div>
+  <div class="util-links"><a href="/study">Research study</a><a href="/sutradhar/panel" target="_blank" rel="noopener">Bank security console</a><a href="#" onclick="return false">Help centre</a><a href="#" onclick="return false">Report fraud</a></div>
 </div></div>
 <header class="masthead"{{ PA("header") }}><div class="wrap">
   <a class="brand" href="/">
     <img src="/static/img/examplebank.svg" width="42" height="42" alt="">
-    <span><span class="name">ExampleBank</span><br><span class="sub">Internet Banking</span></span>
+    <span><span class="name">ExampleBank</span><span class="sub">Internet Banking</span></span>
   </a>
   <div class="spacer"></div>
   <span class="guard-pill" title="Every payment and every AI agent is checked by Sutradhar before the bank moves money">
-    <img src="/static/img/sutradhar.svg" width="20" height="20" alt=""> Protected by Sutradhar · Know Your Agent
+    <svg><use href="#i-shield"/></svg> Payments protected by Sutradhar
   </span>
   {% if user %}
-  <div class="userbox">Welcome, <strong>{{ user.display_name }}</strong><br>
-    <span>A/c XXXX{{ user.account_no[-4:] }}</span> · <a href="/logout">Log out</a></div>
+  <div class="userbox">
+    <div class="avatar" aria-hidden="true">{{ user.display_name[:1] }}</div>
+    <div><div>Welcome, <strong>{{ user.display_name }}</strong></div>
+      <div class="small">Savings XXXX{{ user.account_no[-4:] }}{% if login_at %} · logged in {{ login_at | when }} IST{% endif %}</div></div>
+    <a class="btn secondary logout" href="/logout">Log out</a>
+  </div>
   {% endif %}
 </div></header>
 {% if user %}
@@ -36,7 +50,10 @@
   <a href="/approvals" class="{{ 'on' if nav=='approvals' }}">{{ L("Approvals") }}{% if approvals_count %}<span class="badge">{{ approvals_count }}</span>{% endif %}</a>
   <a href="/statement" class="{{ 'on' if nav=='statement' }}">{{ L("Statement") }}</a>
   <a href="/device" class="{{ 'on' if nav=='device' }}">{{ L("Security key") }}</a>
+  <span class="nav-meta"><svg><use href="#i-clock"/></svg><span id="ist-clock">{{ now | when }}</span> IST</span>
 </div></nav>
+<div class="safety"><div class="wrap"><svg><use href="#i-alert"/></svg>
+  <span>ExampleBank will never ask for your password, OTP or security-key confirmation by phone, SMS, email or chat. Never approve a payment you did not start.</span></div></div>
 {% endif %}
 {% if study %}
 <div class="study-bar"><div class="wrap"><strong>Research study</strong>
@@ -46,10 +63,18 @@
 <main class="wrap"{{ PA("main") }}>
 {% block content %}{% endblock %}
 </main>
-<footer class="site"><div class="wrap">
-  <div><strong>ExampleBank is a fictional bank</strong> built to demonstrate Sutradhar. No real money, accounts or customers are involved.</div>
-  <div>Payments are screened by Sutradhar (Know Your Agent) before execution.</div>
-</div></footer>
+<footer class="site">
+  <div class="wrap foot-cols">
+    <div><div class="foot-brand"><img src="/static/img/examplebank.svg" width="28" height="28" alt=""> ExampleBank</div>
+      <p>A <strong>fictional bank</strong> built to demonstrate Sutradhar. No real money, accounts or customers are involved.</p></div>
+    <div><h4>Banking</h4><a href="/dashboard">Accounts</a><a href="/transfer">Pay &amp; Transfer</a><a href="/agents">Delegated AI agents</a><a href="/statement">Statements</a></div>
+    <div><h4>Security</h4><a href="/device">Your security key</a><a href="/agents">Pause all AI agents</a><a href="#" onclick="return false">Safe banking tips</a><a href="#" onclick="return false">Report fraud</a></div>
+    <div><h4>Know Your Agent</h4><p>Every payment, whether a person, a script or an AI agent makes it, is screened by Sutradhar before the bank executes it.</p></div>
+  </div>
+  <div class="foot-legal"><div class="wrap"><span>© ExampleBank (fictional) · demonstration only</span>
+    <span><a href="#" onclick="return false">Privacy</a><a href="#" onclick="return false">Terms of use</a><a href="#" onclick="return false">Grievance redressal</a></span></div></div>
+</footer>
+<script>window.SD_FMT = {{ FMT | tojson }};</script>
 <script src="/static/js/logger.js"></script>
 <script src="/static/js/probes.js"></script>
 <script src="/static/js/keys.js"></script>
@@ -67,6 +92,12 @@ async function localKey() {
   if (!ME || !window.SecurityKey || !SecurityKey.supported()) return null;
   try { return await SecurityKey.get(ME); } catch (e) { return null; }
 }
+(function () {
+  const el = document.getElementById("ist-clock"); if (!el) return;
+  const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const tick = () => { el.textContent = fmt.format(new Date()).replace(/ (\d{4}),? /, " $1, "); };
+  tick(); setInterval(tick, 30000);
+})();
 </script>
 {% block scripts %}{% endblock %}
 </body>
