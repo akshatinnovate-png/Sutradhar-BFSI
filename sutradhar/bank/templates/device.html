@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Security key{% endblock %}
+{% block heading %}Security{% endblock %}
+{% block subheading %}<p>Your security key and registered devices</p>{% endblock %}
 {% block content %}
-<div class="crumbs">Home › Security › Security key</div>
 <div class="grid g2">
   <section class="card">
-    <h1>Your security key</h1>
+    <h2>Your security key</h2>
     <p class="small">Your security key is an Ed25519 key created inside this browser. Its private half can never be exported, even by this website. ExampleBank stores only the public half.</p>
     <p class="small">You use it to <strong>confirm payments</strong> and to <strong>sign mandates</strong> that let an AI agent pay for you. Without it, no agent can be authorised in your name.</p>
     <div id="state" class="notice info">Checking this browser…</div>
@@ -25,8 +26,8 @@
     </tbody></table>
   </section>
   <aside>
-    <div class="phone" aria-label="Demo phone"><div class="screen" id="phone">
-      <div class="small muted" style="text-align:center;margin-bottom:.5rem">Demo phone · Messages</div>
+    <div class="phone" aria-label="Phone"><div class="screen" id="phone">
+      <div class="small muted" style="text-align:center;margin-bottom:.5rem">Your phone · Messages</div>
       <div class="msg muted">No messages</div>
     </div></div>
     <p class="small muted">The one-time code is simulated: a real bank sends it to your registered mobile.</p>
@@ -50,7 +51,7 @@ const NEXT = {{ next | tojson }};
 })();
 document.getElementById("send-otp").onclick = async () => {
   const r = await api("/api/device/otp", {});
-  document.getElementById("phone").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:.5rem">Demo phone · Messages</div>
+  document.getElementById("phone").innerHTML = `<div class="small muted" style="text-align:center;margin-bottom:.5rem">Your phone · Messages</div>
     <div class="msg"><b>EXMBNK</b><br>${r.demo_sms} is your one-time code to register a security key. Never share it. It expires in 5 minutes.</div>`;
   document.getElementById("otp-form").classList.remove("hidden");
   document.getElementById("st1").className = "done"; document.getElementById("st2").className = "on";

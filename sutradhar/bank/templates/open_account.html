@@ -5,7 +5,7 @@
 <div class="grid g2">
   <section class="card">
     <h1>Open a savings account</h1>
-    <p class="small muted">Takes about three minutes. Identity numbers are stored only as salted hashes in this demo.</p>
+    <p class="small muted">Takes about three minutes. We store identity numbers only as salted hashes.</p>
     {% if error == 'username' %}<div class="notice bad">That username is taken or invalid (letters and digits, at least 3).</div>{% endif %}
     {% if error == 'password' %}<div class="notice bad">Choose a password of at least 8 characters.</div>{% endif %}
     <form class="form" method="post" action="/open-account" autocomplete="off">

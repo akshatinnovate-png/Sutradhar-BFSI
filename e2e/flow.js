@@ -22,8 +22,10 @@ async function pay(page, vpa, amount, isNew) {
   await humanType(page, "#amount", String(amount));
   await page.mouse.move(200, 300, { steps: 12 });
   await page.click("#pay-btn");
-  await page.waitForSelector(".sd-verdict", { timeout: 10000 });
-  return page.locator(".sd-verdict .act").innerText();
+  // Sutradhar deals the payment onto a card; it is done once the verdict has been stamped.
+  await page.waitForSelector(".scard.front[data-state=done] .sd-verdict .act", { timeout: 10000 });
+  await page.waitForTimeout(900);
+  return page.locator(".scard.front[data-state=done] .sd-verdict .act").innerText();
 }
 
 (async () => {
@@ -114,8 +116,9 @@ async function pay(page, vpa, amount, isNew) {
   await bp.selectOption("#payee", "freshmart@examplebank");
   await bp.fill("#amount", "900");
   await bp.click("#pay-btn");
-  await bp.waitForSelector(".sd-verdict");
-  const botVerdict = await bp.locator(".sd-verdict .act").innerText();
+  await bp.waitForSelector(".scard.front[data-state=done] .sd-verdict .act");
+  await bp.waitForTimeout(900);
+  const botVerdict = await bp.locator(".scard.front[data-state=done] .sd-verdict .act").innerText();
   await bp.screenshot({ path: `${SHOTS}/10-bot-stepup.png` });
   check(botVerdict === "Confirmation needed", "default Playwright session stepped up as automation (got " + botVerdict + ")");
 

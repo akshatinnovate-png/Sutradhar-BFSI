@@ -1,43 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Pay & Transfer{% endblock %}
+{% block title %}Pay{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/dashboard.css"><link rel="stylesheet" href="/static/css/pay.css">{% endblock %}
+{% block heading %}Pay{% endblock %}
+{% block subheading %}<p>UPI and IMPS transfers from your savings account</p>{% endblock %}
 {% block content %}
-<div class="crumbs">Home › Pay & Transfer › UPI / IMPS</div>
-<div class="grid g2">
-  <section class="card">
-    <h1>Pay & Transfer</h1>
-    <p class="muted small">Send money instantly by UPI ID. Sutradhar checks every payment before it leaves your account.</p>
+<div class="pay">
+  <section class="panel payform rise" style="--d:0">
+    <div class="pf-head"><h2>Send money</h2><span class="muted small">Instant, 24 × 7</span></div>
+    <div class="quick-row pick" id="pick">
+      {% for p in payees[:6] %}<button class="qp" type="button" data-vpa="{{ p.vpa }}" title="{{ p.vpa }}"><span class="qa q{{ loop.index0 % 5 }}">{{ p.nickname[:1] }}</span><span class="qn">{{ p.nickname.split(' ')[0] }}</span></button>{% endfor %}
+      <button class="qp" type="button" data-vpa="__new" title="Pay a new UPI ID"><span class="qa qnew">+</span><span class="qn">New</span></button>
+    </div>
     <form class="form" id="pay-form" autocomplete="off">
-      <div><label>{{ L("From account") }}</label><input value="Savings XXXX{{ user.account_no[-4:] }} · {{ user.balance | inr }} available" disabled></div>
+      <div><label>{{ L("From") }}</label><div class="from"><svg class="i"><use href="#i-wallet"/></svg><span>Savings •••• {{ user.account_no[-4:] }}</span><b id="from-bal">{{ user.balance | inr }}</b></div></div>
       <div><label for="payee">{{ L("Pay to") }}</label>
         <select id="payee" name="payee">
           {% for p in payees %}<option value="{{ p.vpa }}" {{ 'selected' if to == p.vpa }}>{{ p.nickname }} · {{ p.vpa }}</option>{% endfor %}
           <option value="__new" {{ 'selected' if to and to not in payees|map(attribute='vpa') }}>New UPI ID…</option>
         </select></div>
       <div id="newvpa-row" class="hidden"><label for="newvpa">{{ L("UPI ID") }}</label><input id="newvpa" name="newvpa" placeholder="name@bank" value="{{ to or '' }}">
-        <div class="hint" id="lookup-hint">We will show the registered account name before you pay.</div></div>
-      <div class="inline">
-        <div><label for="amount">{{ L("Amount (₹)") }}</label><input id="amount" name="amount" inputmode="decimal" required placeholder="0.00"></div>
-        <div><label for="memo">{{ L("Remarks (optional)") }}</label><input id="memo" name="memo" maxlength="80"></div>
-      </div>
-      <div><button class="btn" type="submit" id="pay-btn">Continue</button></div>
+        <div class="hint" id="lookup-hint">We show the registered account name before you pay.</div></div>
+      <div class="amount-row"><label for="amount">{{ L("Amount") }}</label>
+        <div class="amount"><span>₹</span><input id="amount" name="amount" inputmode="decimal" required placeholder="0"></div>
+        <div class="chips">{% for a in [500, 1000, 2000, 5000] %}<button type="button" data-a="{{ a }}">+{{ a | rs }}</button>{% endfor %}</div></div>
+      <div><label for="memo">{{ L("Note (optional)") }}</label><input id="memo" name="memo" maxlength="80" placeholder="What's it for?"></div>
+      <button class="btn block xl" type="submit" id="pay-btn">Pay</button>
+      <p class="muted small center"><img src="/static/img/sutradhar.svg" alt="" class="sd-mini"> Sutradhar checks every payment before ExampleBank moves money.</p>
     </form>
   </section>
-  <aside class="card">
-    <h2>Before you pay</h2>
-    <ul class="small" style="padding-left:1.1rem">
-      <li>Check the registered name we show for a new UPI ID.</li>
-      <li>Names that look alike (<span class="mono">freshrnart</span> vs <span class="mono">freshmart</span>) are a common scam.</li>
-      <li>If Sutradhar asks you to confirm, approve only payments you started.</li>
-    </ul>
-  </aside>
+
+  <div class="pay-side">
+    <section class="panel rise" style="--d:1">
+      <div class="bankcard">
+        <svg class="waves" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">{% for k in range(14) %}<path d="M-20 {{ 40 + k * 14 }} C 80 {{ 10 + k * 14 }}, 160 {{ 90 + k * 12 }}, 250 {{ 50 + k * 13 }} S 380 {{ 20 + k * 15 }}, 430 {{ 60 + k * 13 }}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1"/>{% endfor %}</svg>
+        <div class="bc-top"><b>ExampleBank</b><span>Debit · Savings</span></div>
+        <div class="bc-num">•••• •••• •••• {{ user.account_no[-4:] }}</div>
+        <div class="bc-bot"><span>{{ user.display_name | upper }}</span><span>VALID 08/29</span><b>Platinum</b></div>
+      </div>
+    </section>
+    <section class="panel txns rise" style="--d:2">
+      <h2>Recent payments <a href="/statement">View all</a></h2>
+      {% for t in txns %}
+        <div class="tx"><div><div>{{ payee_names.get(t.vpa) or t.vpa.split('@')[0] }}</div>
+          <div class="muted small">{{ t.created_at | when }} · {{ t.status | status }}</div></div>
+          <div class="amt {{ 'muted strike' if t.status != 'completed' }}">−{{ t.amount | rs }}</div></div>
+      {% else %}<p class="muted">No payments yet.</p>{% endfor %}
+    </section>
+    <section class="panel tips rise" style="--d:3">
+      <h2>Before you pay</h2>
+      <ul>
+        <li>Check the registered name we show for a new UPI ID.</li>
+        <li>Lookalike names (<span class="mono">freshrnart</span> vs <span class="mono">freshmart</span>) are a common scam.</li>
+        <li>If you're asked to confirm, approve only payments you started.</li>
+      </ul>
+    </section>
+  </div>
 </div>
-{% include "_sutradhar_modal.html" %}
 {% endblock %}
 {% block scripts %}
 <script>
 const sel = document.getElementById("payee"), row = document.getElementById("newvpa-row"), nv = document.getElementById("newvpa");
-function syncRow() { row.classList.toggle("hidden", sel.value !== "__new"); }
+const amt = document.getElementById("amount"), form = document.getElementById("pay-form"), btn = document.getElementById("pay-btn");
+function syncRow() {
+  row.classList.toggle("hidden", sel.value !== "__new");
+  document.querySelectorAll("#pick .qp").forEach((b) => b.classList.toggle("on", b.dataset.vpa === sel.value));
+}
 sel.addEventListener("change", syncRow); syncRow();
+document.querySelectorAll("#pick .qp").forEach((b) => b.addEventListener("click", () => { sel.value = b.dataset.vpa; syncRow(); (b.dataset.vpa === "__new" ? nv : amt).focus(); }));
+document.querySelectorAll(".chips button").forEach((b) => b.addEventListener("click", () => {
+  amt.value = String((parseFloat(amt.value.replace(/,/g, "")) || 0) + Number(b.dataset.a)); amt.focus();
+}));
 nv.addEventListener("blur", async () => {
   const hint = document.getElementById("lookup-hint");
   if (!nv.value.trim()) return;
@@ -47,59 +79,24 @@ nv.addEventListener("blur", async () => {
   } catch (e) { hint.textContent = e.message; }
 });
 
-const overlay = document.getElementById("sd-overlay");
-document.getElementById("sd-close").onclick = () => { overlay.classList.remove("open"); location.reload(); };
-
-document.getElementById("pay-form").addEventListener("submit", async (ev) => {
+form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const vpa = sel.value === "__new" ? nv.value.trim() : sel.value;
-  const amount = parseFloat(document.getElementById("amount").value.replace(/,/g, ""));
-  if (!vpa || !(amount > 0)) { alert("Enter a payee and an amount."); return; }
-  document.getElementById("sd-from").textContent = {{ user.display_name | tojson }};
-  document.getElementById("sd-to").textContent = "₹" + amount.toLocaleString("en-IN") + " → " + vpa;
-  SutradharUI.pending(overlay);
-  document.getElementById("sd-outcome").innerHTML = "";
-  overlay.classList.add("open");
+  const amount = parseFloat(amt.value.replace(/,/g, ""));
+  if (!vpa || !(amount > 0)) { amt.focus(); amt.closest(".amount").classList.add("shake"); setTimeout(() => amt.closest(".amount").classList.remove("shake"), 500); return; }
+  btn.disabled = true;
+  const card = SutradharDeck.begin({ amount, vpa });
+  SutradharDeck.onClose = () => { btn.disabled = false; form.reset(); syncRow(); };
   await window.SutradharLogger.flush();
   try {
+    const started = Date.now();
     const r = await api("/api/transfer", { vpa, amount, memo: document.getElementById("memo").value });
-    await new Promise((res) => setTimeout(res, 450));
-    SutradharUI.render(overlay, r.decision);
-    outcome(r);
+    await new Promise((res) => setTimeout(res, Math.max(0, 650 - (Date.now() - started))));
+    SutradharDeck.resolve(card, r);
+    if (r.txn.status === "completed") document.getElementById("from-bal").textContent = "₹" + (Number(document.getElementById("from-bal").textContent.replace(/[^\d.]/g, "")) - amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   } catch (e) {
-    overlay.querySelector(".sd-result").innerHTML = `<div class="notice bad">${SutradharUI.esc(e.message)}</div>`;
+    SutradharDeck.fail(card, e.message);
   }
 });
-
-function outcome(r) {
-  const box = document.getElementById("sd-outcome"), a = r.decision.action;
-  if (a === "allow") box.innerHTML = `<div class="notice ok" style="margin-top:.8rem"><strong>Payment successful.</strong> Reference ${r.txn.id}. ExampleBank executed it after Sutradhar allowed it.</div>`;
-  if (a === "hold") box.innerHTML = `<div class="notice warn" style="margin-top:.8rem"><strong>Held for review.</strong> A bank analyst will review this payment. Your money has not left your account.</div>`;
-  if (a === "block") box.innerHTML = `<div class="notice bad" style="margin-top:.8rem"><strong>Payment declined.</strong> No money has left your account.</div>`;
-  if (a === "step_up") {
-    box.innerHTML = `<div class="notice warn" style="margin-top:.8rem"><strong>Please confirm it's you.</strong> Approve with this browser's security key to complete the payment.
-      <div style="margin-top:.6rem"><button class="btn gold" id="confirm-btn" type="button">Confirm with security key</button> <button class="btn danger" id="decline-btn" type="button">Cancel payment</button></div><div id="confirm-msg" class="small"></div></div>`;
-    document.getElementById("confirm-btn").onclick = () => confirmStepUp(r.approval.id, "approve");
-    document.getElementById("decline-btn").onclick = () => confirmStepUp(r.approval.id, "decline");
-  }
-}
-
-async function confirmStepUp(aid, decision) {
-  const msg = document.getElementById("confirm-msg");
-  try {
-    let body = { decision };
-    if (decision === "approve") {
-      const rec = await localKey();
-      if (!rec) { msg.innerHTML = 'No security key in this browser. <a href="/device?next=/approvals">Register one</a>, then approve it under Approvals.'; return; }
-      const ch = await api(`/api/approvals/${aid}/challenge`);
-      const s = await SecurityKey.sign(ME, ch.message);
-      body.kid = s.kid; body.signature = s.signature;
-    }
-    const r = await api(`/api/approvals/${aid}`, body);
-    document.getElementById("sd-outcome").innerHTML = r.txn.status === "completed"
-      ? `<div class="notice ok" style="margin-top:.8rem"><strong>Confirmed and paid.</strong> Reference ${r.txn.id}.</div>`
-      : `<div class="notice bad" style="margin-top:.8rem">Payment cancelled.</div>`;
-  } catch (e) { msg.textContent = e.message; }
-}
 </script>
 {% endblock %}

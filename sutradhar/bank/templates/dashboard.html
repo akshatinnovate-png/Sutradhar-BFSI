@@ -1,63 +1,101 @@
 {% extends "base.html" %}
-{% block title %}Accounts{% endblock %}
+{% block title %}Overview{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/dashboard.css">{% endblock %}
+{% block pagebar %}{% endblock %}
 {% block content %}
-<div class="crumbs">Home › Accounts overview</div>
-{% if not devices %}
-<div class="notice warn" style="margin-bottom:1rem">No security key is registered. <a href="/device?next=/dashboard">Register this browser</a> to confirm payments and sign mandates for AI agents.</div>
-{% endif %}
-{% if approvals_count %}
-<div class="notice info" style="margin-bottom:1rem"><strong>{{ approvals_count }} payment{{ 's' if approvals_count > 1 }} by an AI agent need{{ '' if approvals_count > 1 else 's' }} your confirmation.</strong> <a href="/approvals">Review now</a></div>
-{% endif %}
-<div class="grid g2">
-  <div class="grid">
-    <section class="card account-hero">
-      <h2>Savings account <span class="small muted">XXXX{{ user.account_no[-4:] }}</span></h2>
-      <div class="muted small">Available balance</div>
-      <div class="bal" id="balance">{{ user.balance | inr }}</div>
-      <div class="row"><span>IFSC EXMB0001024</span><span>Branch: Example Nagar</span><span>UPI: {{ user.username }}@examplebank</span></div>
-    </section>
-    <section class="card">
-      <h2>Quick actions</h2>
-      <div class="quick">
-        <a href="/transfer"><span class="ico"><svg><use href="#i-pay"/></svg></span><span>{{ L("Pay & transfer") }}</span></a>
-        <a href="/payees"><span class="ico"><svg><use href="#i-user-plus"/></svg></span><span>{{ L("Add payee") }}</span></a>
-        <a href="/agents"><span class="ico"><svg><use href="#i-agent"/></svg></span><span>{{ L("Delegate to an agent") }}</span></a>
-        <a href="/statement"><span class="ico"><svg><use href="#i-doc"/></svg></span><span>{{ L("Statement") }}</span></a>
+<div class="dash">
+  <!-- Spending against budget -->
+  <section class="hero rise" style="--d:0">
+    <div class="hero-head"><h2>Spending performance</h2>
+      <div class="seg" id="range">{% for r in ['1W','1M','3M'] %}<button type="button" data-r="{{ r }}" class="{{ 'on' if r == '1M' }}">{{ r }}</button>{% endfor %}</div></div>
+    <div class="hero-kpi"><span class="big" id="hero-big">–</span><span id="hero-sub">against your daily budget of {{ ov.budget | rs }}</span></div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <!-- Search, notifications, profile, goals -->
+  <section class="side rise" style="--d:1">
+    <div class="side-tools"{{ PA("header") }}>{% include "_tools.html" %}</div>
+    <div class="panel goals">
+      <h2>Financial goals</h2>
+      <div id="goals">
+      {% for g in ov.goals %}
+        <div class="goal"><span class="gico g{{ loop.index0 % 4 }}"><svg><use href="#i-{{ {'shield':'shield','palm':'palm','laptop':'laptop','home':'house','bike':'bike','mountain':'mountain'}[g.icon] }}"/></svg></span>
+          <div class="gbody"><div class="gname">{{ g.name }}</div><div class="meter"><i style="--w:{{ (g.share * 100) | round(1) }}%"></i></div>
+            <div class="gnums"><span>{{ g.saved | rs }} / {{ g.target | rs }}</span><span>{{ (g.share * 100) | round | int }}%</span></div></div></div>
+      {% endfor %}
       </div>
-    </section>
-    <section class="card">
-      <h2>Recent transactions <a class="small" href="/statement">View all</a></h2>
-      <table><thead><tr><th>Date</th><th>Payee</th><th>Channel</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>
-      {% for t in txns %}
-        <tr><td class="nw small">{{ t.created_at | when }}</td><td>{% if payee_names.get(t.vpa) %}<strong>{{ payee_names[t.vpa] }}</strong><div class="small muted mono">{{ t.vpa }}</div>{% else %}<span class="mono small">{{ t.vpa }}</span>{% endif %}</td>
-          <td>{% if t.channel == 'agent' %}<span class="chip agent">AI agent</span>{% else %}<span class="chip neutral">You · online</span>{% endif %}</td>
-          <td><span class="chip {{ t.status }}">{{ t.status | status }}</span></td><td class="num">{{ t.amount | inr }}</td></tr>
-      {% else %}<tr><td colspan="5" class="muted">No transactions yet.</td></tr>{% endfor %}
-      </tbody></table>
-    </section>
-  </div>
-  <div class="grid" style="align-content:start">
-    <section class="card">
-      <h2>Delegated AI agents</h2>
-      {% for m in mandates[:3] %}
-        <div style="padding:.5rem 0;border-bottom:1px solid #eef2f6">
-          <strong>{{ m.agent.name if m.agent else 'Unknown agent' }}</strong> <span class="chip {{ m.status }}">{{ m.status | status }}</span>
-          <div class="small muted">“{{ m.payload.intent }}”</div>
-          {% set cap = m.payload.max_rolling_inr.amount %}<div class="meter" style="height:5px;border-radius:3px;background:#eef2f6;margin:.35rem 0 .2rem;overflow:hidden"><i style="display:block;height:100%;background:var(--navy-600);width:{{ [100, 100 * m.spent / (cap or 1)] | min | round(1) }}%"></i></div>
-          <div class="small">{{ m.spent | rs }} of {{ m.payload.max_rolling_inr.amount | rs }} used in {{ m.payload.max_rolling_inr.window_days }} days</div>
-        </div>
-      {% else %}<p class="muted small">No agent can pay on your behalf.</p>{% endfor %}
-      <a class="btn secondary" href="/agents" style="margin-top:.8rem">Manage agents</a>
-    </section>
-    <section class="card">
-      <h2>How Sutradhar protects you</h2>
-      <ol class="small" style="padding-left:1.1rem;margin:0">
-        <li><strong>Who is acting?</strong> A person, a script or an AI agent.</li>
-        <li><strong>Who authorised it?</strong> Agents must carry a mandate you signed with your security key.</li>
-        <li><strong>Does it fit you?</strong> Payee history, lookalike names, amounts and mule signals.</li>
-      </ol>
-      <p class="small muted" style="margin-bottom:0">Then it takes the action that costs least in expected loss, and always says why.</p>
-    </section>
-  </div>
+      <form class="goal-add hidden" id="goal-form"><input id="goal-name" placeholder="Goal name" required maxlength="40"><input id="goal-target" placeholder="Target ₹" inputmode="numeric" required></form>
+      <button class="btn block" type="button" id="goal-btn">Add new goal</button>
+    </div>
+  </section>
+
+  <!-- Spending breakdown -->
+  <section class="panel breakdown rise" style="--d:2">
+    <h2>Spending breakdown</h2>
+    <div class="kpi-line"><span class="big" data-count="{{ ov.breakdown_total }}">{{ ov.breakdown_total | rs }}</span><span class="muted">This month</span></div>
+    <div class="stack">{% for c in ov.breakdown %}<i style="--w:{{ (c.share * 100) | round(2) }}%;background:{{ c.colour }}"></i>{% endfor %}</div>
+    <ul class="legend">{% for c in ov.breakdown %}<li><span class="sw" style="background:{{ c.colour }}"></span><div><div>{{ c.name }}</div><div class="muted small">{{ (c.share * 100) | round | int }}%</div></div><b>{{ c.amount | rs }}</b></li>{% else %}<li class="muted">No spending yet this month.</li>{% endfor %}</ul>
+  </section>
+
+  <section class="panel tile rise" style="--d:3"><div class="tile-h"><svg class="i"><use href="#i-wallet"/></svg>Total net worth</div>
+    <div class="tile-v"><span class="big" data-count="{{ ov.net_worth }}" data-compact>{{ ov.net_worth | rs }}</span><span class="muted small">all accounts</span></div></section>
+  <section class="panel tile rise" style="--d:4"><div class="tile-h"><svg class="i"><use href="#i-chart"/></svg>Investments</div>
+    <div class="tile-v"><span class="big" data-count="{{ ov.mutual_funds + ov.fixed_deposits }}" data-compact>{{ (ov.mutual_funds + ov.fixed_deposits) | rs }}</span><span class="small up">+{{ (ov.mf_change * 100) | round(1) }}%</span></div></section>
+  <section class="panel tile rise" style="--d:5"><div class="tile-h"><svg class="i"><use href="#i-wallet"/></svg>Savings account</div>
+    <div class="tile-v"><span class="big" id="balance" data-count="{{ user.balance }}" data-compact>{{ user.balance | inr }}</span><span class="muted small">Available</span></div></section>
+  <section class="panel tile rise" style="--d:6"><div class="tile-h"><svg class="i"><use href="#i-cal"/></svg>Spent this month</div>
+    <div class="tile-v"><span class="big" data-count="{{ ov.month_spend }}" data-compact>{{ ov.month_spend | rs }}</span>
+      {% if ov.spend_change is not none %}<span class="small {{ 'down' if ov.spend_change > 0 else 'up' }}">{{ '+' if ov.spend_change > 0 }}{{ (ov.spend_change * 100) | round | int }}%</span>{% endif %}</div></section>
+
+  <!-- Transactions and the Sutradhar insight -->
+  <section class="panel txns rise" style="--d:7">
+    <h2>Transactions <a href="/statement">View all</a></h2>
+    {% for t in txns[:3] %}
+      <div class="tx"><div><div>{{ payee_names.get(t.vpa) or t.vpa.split('@')[0] }}</div>
+        <div class="muted small">{% if t.channel == 'agent' %}By AI agent{% else %}{{ MCC_LABELS.get(t.mcc, 'Payment') }}{% endif %} · {{ t.status | status }}</div></div>
+        <div class="amt {{ 'muted strike' if t.status != 'completed' }}">−{{ t.amount | rs }}</div></div>
+    {% else %}<p class="muted">No transactions yet.</p>{% endfor %}
+  </section>
+  <section class="insight rise" style="--d:8">
+    <h2><img src="/static/img/sutradhar.svg" alt=""> Sutradhar insight</h2>
+    <p>{{ insight }}</p>
+    <button class="btn white block" type="button" onclick="SutradharDeck.open()">See your payment checks</button>
+  </section>
+
+  <!-- Card, quick pay, bills, agents -->
+  <section class="panel cardpanel rise" style="--d:9">
+    <div class="bankcard">
+      <svg class="waves" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">{% for k in range(14) %}<path d="M-20 {{ 40 + k * 14 }} C 80 {{ 10 + k * 14 }}, 160 {{ 90 + k * 12 }}, 250 {{ 50 + k * 13 }} S 380 {{ 20 + k * 15 }}, 430 {{ 60 + k * 13 }}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1"/>{% endfor %}</svg>
+      <div class="bc-top"><b>ExampleBank</b><span>Debit · Savings</span></div>
+      <div class="bc-num">•••• •••• •••• {{ user.account_no[-4:] }}</div>
+      <div class="bc-bot"><span>{{ user.display_name | upper }}</span><span>VALID 08/29</span><b>Platinum</b></div>
+    </div>
+    <div class="quick">
+      <div class="quick-h">Quick pay</div>
+      <div class="quick-row">
+        <a class="qp go" href="/transfer" title="New payment"><svg class="i"><use href="#i-arrow"/></svg></a>
+        {% for p in payees[:5] %}<a class="qp" href="/transfer?to={{ p.vpa }}" title="Pay {{ p.nickname }}"><span class="qa q{{ loop.index0 % 5 }}">{{ p.nickname[:1] }}</span><span class="qn">{{ p.nickname.split(' ')[0] }}</span></a>{% endfor %}
+      </div>
+    </div>
+  </section>
+  <section class="panel bills rise" style="--d:10">
+    <h2>Upcoming bills</h2>
+    {% for u in ov.upcoming %}<div class="tx"><div><div>{{ payee_names.get(u.vpa) or u.vpa.split('@')[0] }}</div><div class="muted small">Due {{ u.day }}</div></div><div class="amt">{{ u.amount | rs }}</div></div>
+    {% else %}<p class="muted">No recurring bills found.</p>{% endfor %}
+  </section>
+  <section class="panel agents rise" style="--d:11">
+    <h2>AI agents <a href="/agents">Manage</a></h2>
+    {% for m in mandates if m.status == 'active' %}{% if loop.index <= 2 %}
+      {% set cap = m.payload.max_rolling_inr.amount %}
+      <div class="agent"><span class="aico"><svg class="i"><use href="#i-bot"/></svg></span><div class="gbody"><div class="gname">{{ m.agent.name if m.agent else 'Agent' }}</div>
+        <div class="meter"><i style="--w:{{ [100, 100 * m.spent / (cap or 1)] | min | round(1) }}%"></i></div>
+        <div class="gnums"><span>{{ m.spent | rs }} of {{ cap | rs }}</span><span>{{ m.payload.max_rolling_inr.window_days }} days</span></div></div></div>
+    {% endif %}{% else %}<p class="muted small">No agent can pay for you. <a href="/agents">Delegate to an AI agent</a></p>{% endfor %}
+    {% if not devices %}<p class="small" style="margin:.6rem 0 0"><a href="/device?next=/dashboard">Register a security key</a> to sign mandates and confirm payments.</p>{% endif %}
+  </section>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>window.DASH = {{ {'days': ov.days, 'budget': ov.budget} | tojson }};</script>
+<script src="/static/js/dashboard.js"></script>
 {% endblock %}

@@ -23,7 +23,7 @@ from .crypto import httpsig, jws, keys
 from .crypto.keys import load_public_jwk
 from .demo import agents as demo_agents
 from .mandates import MCC_LABELS, build_payload, draft_from_instruction
-from . import present
+from . import bank_view, present
 from .payee import principal_ref
 from .seed import _history, seed
 from .store import Store, check_password, new_id
@@ -182,6 +182,41 @@ async def login(request: Request):
     return RedirectResponse(str(form.get("next") or "/dashboard"), status_code=303)
 
 
+def _login_message(username: str, nonce: str) -> str:
+    return f"examplebank-login:{username}:{nonce}"
+
+
+@app.post("/api/login/key/challenge")
+async def login_key_challenge(request: Request):
+    body = await request.json()
+    user = store.principal_by_username(str(body.get("username", "")))
+    if not user or user["kind"] == "synthetic" or not store.devices_for(user["id"]):
+        raise HTTPException(404, "No security key is registered for this customer ID.")
+    nonce = keys.b64u(os.urandom(18))
+    request.session["login_nonce"] = [user["username"], nonce, time.time()]
+    return {"message": _login_message(user["username"], nonce)}
+
+
+@app.post("/api/login/key")
+async def login_key(request: Request):
+    body = await request.json()
+    pending = request.session.pop("login_nonce", None)
+    if not pending or time.time() - pending[2] > 120 or pending[0] != body.get("username"):
+        raise HTTPException(400, "The sign-in request expired. Try again.")
+    user = store.principal_by_username(pending[0])
+    dev = store.device(str(body.get("kid", "")))
+    if not user or not dev or dev["principal_id"] != user["id"]:
+        raise HTTPException(400, "This security key is not registered to this customer.")
+    if not keys.verify(load_public_jwk(dev["jwk"]), keys.b64u_dec(str(body.get("signature", ""))),
+                       _login_message(pending[0], pending[1]).encode()):
+        raise HTTPException(400, "Security-key signature did not verify.")
+    sid = _ensure_sid(request)
+    request.session["pid"] = user["id"]
+    request.session["login_at"] = time.time()
+    store._exec("UPDATE sessions SET principal_id=? WHERE id=?", user["id"], sid)
+    return {"ok": True, "next": "/dashboard"}
+
+
 @app.get("/logout", include_in_schema=False)
 async def logout(request: Request):
     request.session.clear()
@@ -194,8 +229,12 @@ async def dashboard(request: Request):
     user, redirect = _login_required(request)
     if redirect:
         return redirect
-    return _page(request, "dashboard.html", user=user, nav="dashboard", txns=store.txns_for(user["id"], 8),
-                 mandates=_mandate_views(user), devices=store.devices_for(user["id"]))
+    mandates = _mandate_views(user)
+    ov = bank_view.overview(store, user)
+    return _page(request, "dashboard.html", user=user, nav="dashboard", txns=store.txns_for(user["id"], 6),
+                 mandates=mandates, devices=store.devices_for(user["id"]), ov=ov,
+                 insight=bank_view.insight(ov, mandates, len(store.pending_approvals(user["id"]))),
+                 payees=store.principal_payees(user["id"]))
 
 
 @app.get("/transfer", response_class=HTMLResponse, include_in_schema=False)
@@ -203,7 +242,8 @@ async def transfer_page(request: Request, to: str | None = None):
     user, redirect = _login_required(request)
     if redirect:
         return redirect
-    return _page(request, "transfer.html", user=user, nav="transfer", payees=store.principal_payees(user["id"]), to=to)
+    return _page(request, "transfer.html", user=user, nav="transfer", payees=store.principal_payees(user["id"]), to=to,
+                 txns=store.txns_for(user["id"], 5))
 
 
 @app.get("/payees", response_class=HTMLResponse, include_in_schema=False)
@@ -215,12 +255,49 @@ async def payees_page(request: Request):
 
 
 @app.get("/statement", response_class=HTMLResponse, include_in_schema=False)
-async def statement_page(request: Request):
+async def statement_page(request: Request, q: str | None = None):
     user, redirect = _login_required(request)
     if redirect:
         return redirect
     agents = {a["kid"]: a for a in store.agents()}
-    return _page(request, "statement.html", user=user, nav="statement", txns=store.txns_for(user["id"], 200), agents=agents)
+    txns = store.txns_for(user["id"], 200)
+    if q:
+        names = {p["vpa"]: p["nickname"] for p in store.principal_payees(user["id"])}
+        needle = q.strip().lower()
+        txns = [t for t in txns if needle in " ".join(str(x) for x in (t["vpa"], names.get(t["vpa"], ""), t.get("memo") or "",
+                                                                       t["id"], t["amount"])).lower()]
+    return _page(request, "statement.html", user=user, nav="statement", txns=txns, agents=agents, q=q or "")
+
+
+# Payment checks for the Sutradhar deck: one card per payment the customer (or an agent for them) asked for.
+_SLIM_DROP = ("features", "contributions", "expected_costs", "thresholds")
+
+
+def _card(t: dict) -> dict | None:
+    d = store.decision(t["decision_id"]) if t.get("decision_id") else None
+    if not d:
+        return None
+    a = store.approval_for_txn(t["id"]) if t["status"] == "pending_step_up" else None
+    agent = store.agent(t["agent_kid"]) if t.get("agent_kid") else None
+    return {"decision": {k: v for k, v in d.items() if k not in _SLIM_DROP}, "txn": t,
+            "approval": a if a and a["status"] == "pending" else None, "agent": agent["name"] if agent else None}
+
+
+@app.get("/api/checks")
+async def api_checks(request: Request, limit: int = 40):
+    user = _api_user(request)
+    cards = [c for c in (_card(t) for t in store.txns_for(user["id"], min(limit, 100))) if c]
+    return {"cards": cards}
+
+
+@app.get("/api/checks/{tid}")
+async def api_check(request: Request, tid: str):
+    user = _api_user(request)
+    t = store.txn(tid)
+    c = _card(t) if t and t["principal_id"] == user["id"] else None
+    if not c:
+        raise HTTPException(404, "No such payment.")
+    return c
 
 
 @app.get("/agents", response_class=HTMLResponse, include_in_schema=False)

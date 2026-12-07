@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Approvals{% endblock %}
+{% block heading %}Approvals{% endblock %}
+{% block subheading %}<p>Payments that need you to confirm it's you</p>{% endblock %}
 {% block content %}
-<div class="crumbs">Home › Approvals</div>
 <section class="card">
-  <h1>Payments waiting for you</h1>
+  <h2>Payments waiting for you</h2>
   <p class="small muted">Sutradhar sends a confirmation to you, never to the agent. A hijacked agent cannot approve its own payment.</p>
   {% for a in items %}
     <div class="card" style="margin:.8rem 0;box-shadow:none" id="ap-{{ a.id }}">

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Delegated AI agents{% endblock %}
+{% block heading %}AI agents{% endblock %}
+{% block subheading %}<p>Delegate payments to an AI agent, inside limits you sign</p>{% endblock %}
 {% block content %}
-<div class="crumbs">Home › Delegated AI agents</div>
 <div class="card" id="pause-card" style="margin-bottom:1rem;display:flex;align-items:center;gap:1rem;{{ 'border-color:#f1b8b2;background:#fff7f6' if paused }}">
   <div style="flex:1"><strong id="pause-title">{{ 'All AI agents are paused on your account' if paused else 'Emergency stop for AI agents' }}</strong>
     <div class="small muted">{{ 'No agent can make any payment until you resume. Your mandates are kept.' if paused else 'Think an agent is misbehaving, or someone is pressuring you? Pause every agent instantly. You can resume at any time.' }}</div></div>
@@ -9,7 +10,7 @@
 </div>
 <div class="grid">
   <section class="card">
-    <h1>Agents that can pay for you</h1>
+    <h2>Agents that can pay for you</h2>
     <p class="small muted">Each agent acts only under a <strong>mandate</strong>: a permission slip you sign with your security key. It names the agent's key, the payees, the limits and an expiry. If anyone changes a single character, the signature breaks.</p>
     <table><thead><tr><th>Agent</th><th>Instruction</th><th>Payees</th><th>Limits</th><th>Valid until</th><th>Used</th><th>Status</th><th></th></tr></thead><tbody>
     {% for m in mandates %}

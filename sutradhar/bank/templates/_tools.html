@@ -1,0 +1,13 @@
+<div class="tools">
+  <form class="search" action="/statement" method="get" role="search"><svg><use href="#i-search"/></svg>
+    <input name="q" placeholder="Search payments, payees, references" aria-label="Search" value="{{ q or '' }}"></form>
+  <a class="iconbtn" href="/approvals" title="{{ approvals_count }} waiting for you" aria-label="Notifications"><svg class="i"><use href="#i-bell"/></svg>{% if approvals_count %}<span class="dot"></span>{% endif %}</a>
+  <div class="menu"><button class="avatar" type="button" aria-label="Your profile">{{ user.display_name[:1] }}</button>
+    <div class="pop">
+      <div class="who"><div style="font-weight:500">{{ user.display_name }}</div>
+        <div class="muted small">Savings XXXX{{ user.account_no[-4:] }} · UPI {{ user.username }}@examplebank</div>
+        {% if login_at %}<div class="muted small">Signed in {{ login_at | when }} IST</div>{% endif %}</div>
+      <a href="/device">Security key</a><a href="/agents">Pause all AI agents</a><a href="/logout">Log out</a>
+      <div class="fine">ExampleBank is a fictional bank. No real money or customers are involved.</div>
+    </div></div>
+</div>

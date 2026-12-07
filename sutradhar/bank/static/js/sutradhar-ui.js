@@ -87,6 +87,6 @@
     return Array.from(String(text || "")).map((ch) => ch.charCodeAt(0) < 128 ? esc(ch)
       : `<mark class="glyph" title="U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}">${esc(ch)}<sub>U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}</sub></mark>`).join("");
   }
-  window.SutradharUI = { render, pending, reasonsHTML, splitReason, ACT, CLS, STATUS, FAMILIES, esc, gaugeColour, reveal,
+  window.SutradharUI = { render, pending, reasonsHTML, splitReason, channelState, ACT, CLS, STATUS, FAMILIES, esc, gaugeColour, reveal,
     pct, pp, clock, when, label, plural, modelLabel };
 })();

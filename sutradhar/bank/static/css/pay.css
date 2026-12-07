@@ -1,0 +1,29 @@
+/* Pay page */
+.pay { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.pay-side { display: grid; gap: 18px; }
+.payform { padding: 26px 28px; }
+.pf-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.pf-head h2 { margin: 0; }
+.pick { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.pick .qp { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.pick .qp.on .qa { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--purple); transform: translateY(-3px); }
+.pick .qp.on .qn { color: var(--purple-2); font-weight: 500; }
+.qa.qnew { background: #f1f1f5; color: var(--ink-2); font-size: 1.6rem; box-shadow: none; border: 1.5px dashed #c9c9d2; }
+.payform .form { display: grid; gap: 16px; }
+.from { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 14px; background: #f6f6f9; color: var(--ink-2); }
+.from .i { width: 20px; height: 20px; } .from b { margin-left: auto; color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.amount { display: flex; align-items: center; gap: 6px; border-bottom: 2px solid var(--line-2); padding: 4px 2px; transition: border-color .2s; }
+.amount:focus-within { border-color: var(--purple); }
+.amount span { font-size: 2rem; color: var(--ink-3); }
+.amount input { border: 0 !important; box-shadow: none !important; height: 58px; font-size: 2.4rem; padding: 0; background: transparent; font-family: inherit; letter-spacing: -.02em; }
+.amount.shake { animation: shake .4s; border-color: var(--bad); }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chips button { border: 1px solid var(--line-2); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .82rem; cursor: pointer; color: var(--ink-2); transition: all .15s; }
+.chips button:hover { border-color: var(--purple); color: var(--purple-2); background: var(--lav-bg); }
+.btn.xl { height: 56px; font-size: 1.02rem; border-radius: 16px; }
+.center { text-align: center; } .sd-mini { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.pay-side .bankcard { max-width: 440px; margin: 0 auto; }
+.tips ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 8px; color: var(--ink-2); font-size: .88rem; }
+@media (max-width: 1000px) { .pay { grid-template-columns: 1fr; } }
+.pay-side > * { grid-column: auto !important; grid-row: auto !important; }

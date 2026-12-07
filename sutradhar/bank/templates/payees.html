@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Payees{% endblock %}
+{% block heading %}Payees{% endblock %}
+{% block subheading %}<p>People and businesses you pay</p>{% endblock %}
 {% block content %}
-<div class="crumbs">Home › Payees</div>
 <div class="grid g2">
   <section class="card">
-    <h1>Saved payees</h1>
+    <h2>Saved payees</h2>
     <table><thead><tr><th>Nickname</th><th>UPI ID</th><th>Registered name</th><th>Category</th><th></th></tr></thead><tbody>
     {% for p in payees %}
       <tr><td><strong>{{ p.nickname }}</strong></td><td class="mono">{{ p.vpa }}</td><td>{{ p.registered_name }}</td>

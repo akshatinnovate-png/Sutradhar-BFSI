@@ -1,25 +1,79 @@
 {% extends "base.html" %}
-{% block title %}Log in{% endblock %}
-{% block content %}
-<div class="login-shell card" style="padding:0;overflow:hidden">
-  <div class="login-art">
-    <h1>Banking that works with your AI assistant, safely.</h1>
-    <ul>
-      <li>Let an AI agent pay your usual bills inside limits you sign.</li>
-      <li>Every payment is checked by Sutradhar: who is acting, who authorised it, and whether it fits you.</li>
-      <li>We will never ask for your password or OTP by phone, email or chat.</li>
-    </ul>
-  </div>
-  <div class="login-card">
-    <h1>Log in to Internet Banking</h1>
-    <p class="muted small">Demo customers: <span class="mono">asha</span> or <span class="mono">rahul</span>, password <span class="mono">demo1234</span></p>
-    {% if error %}<div class="notice bad">The customer ID or password is incorrect.</div>{% endif %}
-    <form class="form" method="post" action="/login" style="margin-top:1rem">
-      <div><label for="username">{{ L("Customer ID / username") }}</label><input id="username" name="username" autocomplete="username" required></div>
-      <div data-sensitive><label for="password">{{ L("Password") }}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
-      <button class="btn" type="submit" id="login-btn">Log in securely</button>
-    </form>
-    <p class="small" style="margin-top:1.2rem">New to ExampleBank? <a href="/open-account">Open a savings account</a> · <a href="/study">Take part in the research study</a></p>
-  </div>
+{% block title %}Sign in{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/login.css">{% endblock %}
+{% block bodyclass %}login-page{% endblock %}
+{% block public %}
+<div class="lg">
+  <section class="lg-art" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div>
+    <a class="lg-brand" href="/login"><img src="/static/img/examplebank.svg" alt=""> ExampleBank</a>
+    <div class="lg-copy">
+      <h1>Bank freely.<br>Delegate safely.</h1>
+      <p>Let an AI agent pay your usual bills inside limits you sign. Sutradhar checks every payment before a rupee moves.</p>
+    </div>
+    <div class="marquee"><div class="track">
+      {% for _ in range(2) %}
+      {% for icon, title, body in [
+        ('i-check', 'Every payment, checked', 'Who is acting, who authorised it, and whether it fits you, in milliseconds.'),
+        ('i-agent', 'Mandates you sign', 'Your AI agent gets a cap, a payee list and an expiry. Nothing more.'),
+        ('i-key', 'Your key, your device', 'Approvals are signed by a key that never leaves this browser.'),
+        ('i-shield', 'Lookalikes caught', 'freshrnart is not freshmart. We flag payees built to fool you.'),
+        ('i-users', 'You stay in charge', 'Pause every agent with one tap. Revoke a mandate any time.'),
+      ] %}
+      <div class="mq"><span class="mq-i"><svg><use href="#{{ icon }}"/></svg></span><div><b>{{ title }}</b><p>{{ body }}</p></div></div>
+      {% endfor %}{% endfor %}
+    </div></div>
+    <div class="lg-strip"><span>UPI</span><span>IMPS</span><span>Signed agent mandates</span><span>Ed25519 security keys</span></div>
+  </section>
+
+  <section class="lg-form">
+    <main class="lg-card"{{ PA("main") }}>
+      <h2>Welcome back</h2>
+      <p class="muted">Sign in to Internet Banking</p>
+      {% if error %}<div class="notice bad">The customer ID or password is incorrect.</div>{% endif %}
+      <form class="form" method="post" action="/login" id="login-form">
+        <div><label for="username">{{ L("Customer ID") }}</label><input id="username" name="username" autocomplete="username" placeholder="Your customer ID" required></div>
+        <div data-sensitive><label for="password">{{ L("Password") }}</label>
+          <div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+            <button type="button" class="eye" id="eye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div></div>
+        <div class="row"><label class="check"><input type="checkbox" id="remember"> Remember my customer ID</label></div>
+        <button class="btn block" type="submit" id="login-btn">Sign in</button>
+      </form>
+      <div class="or"><span>or</span></div>
+      <button class="btn secondary block" type="button" id="key-btn"><svg class="i"><use href="#i-key"/></svg> Sign in with security key</button>
+      <p class="small key-msg" id="key-msg"></p>
+      <p class="small center">New to ExampleBank? <a href="/open-account">Open a savings account</a></p>
+    </main>
+    <footer class="lg-foot">
+      <span>We never ask for your password or OTP by phone, email or chat.</span>
+      <span><a href="/study">Research study</a> · ExampleBank is a fictional bank. No real money moves.</span>
+    </footer>
+  </section>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+const u = document.getElementById("username"), msg = document.getElementById("key-msg");
+const saved = localStorage.getItem("eb-remember");
+if (saved) { u.value = saved; document.getElementById("remember").checked = true; }
+document.getElementById("login-form").addEventListener("submit", () => {
+  if (document.getElementById("remember").checked) localStorage.setItem("eb-remember", u.value.trim()); else localStorage.removeItem("eb-remember");
+});
+document.getElementById("eye").onclick = () => { const p = document.getElementById("password"); p.type = p.type === "password" ? "text" : "password"; };
+document.getElementById("key-btn").onclick = async () => {
+  const name = u.value.trim();
+  msg.className = "small key-msg";
+  if (!name) { msg.textContent = "Enter your customer ID first."; u.focus(); return; }
+  if (!window.SecurityKey || !SecurityKey.supported() || !(await SecurityKey.get(name))) {
+    msg.textContent = "This browser has no security key for " + name + ". Sign in with your password, then add one under Security."; return;
+  }
+  try {
+    const ch = await api("/api/login/key/challenge", { username: name });
+    const s = await SecurityKey.sign(name, ch.message);
+    const r = await api("/api/login/key", { username: name, kid: s.kid, signature: s.signature });
+    msg.className = "small key-msg ok"; msg.textContent = "Verified. Signing you in…";
+    location.href = r.next;
+  } catch (e) { msg.textContent = e.message; }
+};
+</script>
 {% endblock %}

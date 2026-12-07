@@ -58,6 +58,10 @@ Use `localhost` (not an IP address): browsers only allow WebCrypto security keys
 
 | | |
 |---|---|
+| ![Sign in](docs/screenshots/01-login.png) Sign in | ![Overview](docs/screenshots/02-dashboard.png) Overview |
+| ![Pay](docs/screenshots/03-pay.png) Pay | ![Sutradhar checking a payment](docs/screenshots/04-deck-checking.png) Sutradhar deals the payment onto a card and checks it |
+| ![Verdict](docs/screenshots/05-deck-verdict.png) Verdict, with step-up from the card | ![Lookalike blocked](docs/screenshots/06-pay-blocked.png) Lookalike payee blocked |
+| ![Decision record](docs/screenshots/07-deck-record.png) Flip a card for the decision record | ![Browsing the deck](docs/screenshots/08-deck-browse.png) Every payment check, one card each |
 | ![Pitch mode](docs/screenshots/10-pitch.png) Pitch mode | ![Case file](docs/screenshots/11-case.png) Case file |
 | ![Agent keys and kill switch](docs/screenshots/12-agents-console.png) Agent keys and kill switch | ![Impact](docs/screenshots/13-impact.png) Impact (SYNTHETIC) |
 | ![Attack Lab](docs/screenshots/14-lab.png) Attack Lab | ![Live console](docs/screenshots/15-panel.png) Live console |

@@ -9,3 +9,4 @@ data/** -text
 *.onnx binary
 *.npy binary
 *.gz binary
+*.woff2 binary
