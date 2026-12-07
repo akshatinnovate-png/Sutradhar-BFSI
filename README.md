@@ -41,7 +41,7 @@ py tasks.py models     # rebuild dataset, retrain, evaluate
 
 | URL | What it is |
 |---|---|
-| `/pitch` | **Presenter mode**: the 25-minute run-of-show with timer, notes, scenario buttons and reset ([script](docs/PITCH.md)) |
+| `/pitch` | **Presenter mode**: the 25-minute run-of-show with timer, notes, scenario buttons and reset ([script](docs/PITCH.md), [technical script with the maths](docs/PITCH_TECHNICAL.md)) |
 | `/demo` | Live demo: requesters → **Sutradhar** → bank ledger, with ten agent and pattern scenarios |
 | `/demo/lab` | **Attack Lab**: compose signed attacks against the bank's agent API and try to move unauthorised money |
 | `/sutradhar/panel` | Live decision console and analyst queue |
