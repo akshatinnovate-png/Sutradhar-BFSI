@@ -7,9 +7,15 @@
   <h2>All transactions</h2>
   <table><thead><tr><th>Date</th><th>Reference</th><th>Payee</th><th>Initiated by</th><th>Remarks</th><th>Status</th><th class="num">Amount</th></tr></thead><tbody>
   {% for t in txns %}
+    {% if t.incoming %}
+    <tr class="in"><td class="nw">{{ t.created_at | when }}</td><td class="mono small nw">{{ t.id }}</td><td><strong>{{ t.from_name }}</strong><div class="small muted">Paid you by UPI</div></td>
+      <td><span class="chip neutral">{{ t.from_name.split(' ')[0] }} · online</span></td>
+      <td class="small">{{ t.memo or '–' }}</td><td><span class="chip completed">Received</span></td><td class="num credit">+{{ t.amount | inr }}</td></tr>
+    {% else %}
     <tr><td class="nw">{{ t.created_at | when }}</td><td class="mono small nw">{{ t.id }}</td><td>{% if payee_names.get(t.vpa) %}<strong>{{ payee_names[t.vpa] }}</strong><div class="small muted mono">{{ t.vpa }}</div>{% else %}<span class="mono small">{{ t.vpa }}</span>{% endif %}</td>
       <td>{% if t.channel == 'agent' %}<span class="chip agent">{{ agents[t.agent_kid].name if t.agent_kid in agents else 'Unsigned agent' }}</span>{% else %}<span class="chip neutral">You · online</span>{% endif %}</td>
       <td class="small">{{ t.memo or '–' }}</td><td><span class="chip {{ t.status }}">{{ t.status | status }}</span></td><td class="num">{{ t.amount | inr }}</td></tr>
+    {% endif %}
   {% endfor %}
   </tbody></table>
 </section>

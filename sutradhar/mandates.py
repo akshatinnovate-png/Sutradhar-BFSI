@@ -31,7 +31,7 @@ MCC_KEYWORDS = {
     "5912": ["medicine", "medicines", "pharmacy", "chemist"],
 }
 MCC_LABELS = {"5411": "Groceries", "4900": "Electricity & utilities", "4814": "Telecom & internet",
-              "6513": "Rent", "5912": "Pharmacy"}
+              "6513": "Rent", "5912": "Pharmacy", "P2P": "Sent to a person"}
 
 _NUM = r"₹?\s*(?:rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)\s*(k|thousand|lakh)?"
 

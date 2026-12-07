@@ -197,6 +197,17 @@
     clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove("on"), 5200);
   }
 
+  // Money another customer sent: a toast, and the balance on screen goes up.
+  function received(c) {
+    toast.innerHTML = `<b>${esc(c.from)} sent you ${money(c.amount)}</b>Credited to your savings account`;
+    toast.classList.add("on", "in"); toast.onclick = () => { location.href = "/statement"; };
+    clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove("on", "in"), 6500);
+    const inr = (v) => "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const bal = document.getElementById("balance"), from = document.getElementById("from-bal");
+    if (bal) { bal.textContent = bal.hasAttribute("data-compact") && window.EB_FMT ? EB_FMT.compact(c.balance) : inr(c.balance); bal.classList.remove("bump"); void bal.offsetWidth; bal.classList.add("bump"); }
+    if (from) from.textContent = inr(c.balance);
+  }
+
   // A payment the customer just submitted: the card comes forward and fills in as Sutradhar decides.
   function begin(info) {
     const c = { pending: true, tmp: "tmp-" + Date.now(), keep: false, decision: null, approval: null, agent: null,
@@ -277,6 +288,7 @@
     const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/sutradhar/ws");
     ws.onmessage = (m) => {
       const { kind: k, data } = JSON.parse(m.data);
+      if (k === "credit" && data.principal_id === (typeof MY_ID !== "undefined" ? MY_ID : "")) { received(data); return; }
       const t = data && data.txn;
       if (!t || t.principal_id !== (typeof MY_ID !== "undefined" ? MY_ID : "")) return;
       if (k === "decision" && !local.has(t.id) && !(t.channel !== "agent" && cards.some((c) => c.pending))) {

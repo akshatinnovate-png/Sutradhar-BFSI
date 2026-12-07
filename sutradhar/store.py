@@ -74,6 +74,14 @@ def check_password(password: str, stored: str) -> bool:
     return secrets.compare_digest(hash_password(password, bytes.fromhex(salt)), stored)
 
 
+UPI_DOMAIN = "examplebank"
+P2P_MCC = "P2P"  # payee category for a person rather than a merchant
+
+
+def upi_id(username: str) -> str:
+    return f"{username.strip().lower()}@{UPI_DOMAIN}"
+
+
 class Store:
     def __init__(self, path: Path | str = config.DB_PATH):
         path = Path(path)
@@ -106,6 +114,8 @@ class Store:
         self._exec("INSERT INTO principals VALUES (?,?,?,?,?,?,?,?,?)", pid, username,
                    hash_password(password), display_name, account_no, balance, kind,
                    json.dumps(meta or {}), time.time())
+        if kind == "customer":  # a UPI ID of their own, so other customers can pay them
+            self.add_payee(upi_id(username), display_name, P2P_MCC)
         return self.principal(pid)
 
     def principal(self, pid: str) -> dict | None:
@@ -113,6 +123,24 @@ class Store:
 
     def principal_by_username(self, username: str) -> dict | None:
         return self._one("SELECT * FROM principals WHERE username=?", username.strip().lower())
+
+    def principal_by_vpa(self, vpa: str) -> dict | None:
+        """The customer a UPI ID belongs to, or None for merchants and unknown IDs."""
+        vpa = vpa.strip().lower()
+        reg = self.payee(vpa)
+        if not reg or reg["mcc"] != P2P_MCC or not vpa.endswith("@" + UPI_DOMAIN):
+            return None
+        p = self.principal_by_username(vpa.rsplit("@", 1)[0])
+        return p if p and p["kind"] == "customer" else None
+
+    def incoming_for(self, pid: str, limit: int = 50) -> list[dict]:
+        """Completed payments other customers sent to this customer."""
+        p = self.principal(pid)
+        if not p:
+            return []
+        return self._all("SELECT t.*, s.display_name AS from_name FROM transactions t JOIN principals s ON s.id = t.principal_id "
+                         "WHERE t.vpa=? AND t.status='completed' AND t.principal_id != ? ORDER BY t.updated_at DESC LIMIT ?",
+                         upi_id(p["username"]), pid, limit)
 
     def adjust_balance(self, pid: str, delta: float) -> None:
         self._exec("UPDATE principals SET balance = balance + ? WHERE id=?", delta, pid)
@@ -236,11 +264,17 @@ class Store:
         else:
             self._exec("UPDATE transactions SET status=?, updated_at=? WHERE id=?", status, time.time(), tid)
 
-    def complete_txn(self, tid: str) -> None:
+    def complete_txn(self, tid: str) -> dict | None:
+        """Move the money. Returns the receiving customer when the payee is one of ours."""
         t = self.txn(tid)
         if t and t["status"] != "completed":
             self.set_txn(tid, "completed")
             self.adjust_balance(t["principal_id"], -t["amount"])
+            to = self.principal_by_vpa(t["vpa"])
+            if to and to["id"] != t["principal_id"]:
+                self.adjust_balance(to["id"], t["amount"])
+                return to
+        return None
 
     def txns_for(self, pid: str, limit: int = 50) -> list[dict]:
         return self._all("SELECT * FROM transactions WHERE principal_id=? ORDER BY created_at DESC LIMIT ?", pid, limit)

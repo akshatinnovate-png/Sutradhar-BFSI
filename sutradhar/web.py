@@ -26,7 +26,7 @@ from .mandates import MCC_LABELS, build_payload, draft_from_instruction
 from . import bank_view, present
 from .payee import principal_ref
 from .seed import _history, seed
-from .store import Store, check_password, new_id
+from .store import Store, check_password, new_id, upi_id
 
 HERE = Path(__file__).parent
 app = FastAPI(title="Sutradhar · ExampleBank demo", docs_url="/sutradhar/docs", openapi_url="/sutradhar/openapi.json")
@@ -119,6 +119,7 @@ def _page(request: Request, name: str, **ctx) -> HTMLResponse:
         "study": (sess or {}).get("meta", {}).get("study"),
         "login_at": request.session.get("login_at"),
         "payee_names": {p["vpa"]: p["nickname"] for p in store.principal_payees(user["id"])} if user else {},
+        "my_upi": upi_id(user["username"]) if user else "",
         "now": time.time(),
     }
     base.update(ctx)
@@ -140,6 +141,17 @@ def _api_user(request: Request) -> dict:
 
 
 # --------------------------------------------------------------------------- decisions
+async def settle(tid: str) -> None:
+    """Complete a payment; when it went to another ExampleBank customer, tell them it arrived."""
+    to = store.complete_txn(tid)
+    if to:
+        t = store.txn(tid)
+        sender = store.principal(t["principal_id"])
+        await hub.publish("credit", {"principal_id": to["id"], "amount": t["amount"], "txn_id": tid,
+                                     "from": sender["display_name"] if sender else "Someone", "balance": store.principal(to["id"])["balance"]})
+        await hub.publish("ledger", {"principal_id": to["id"]})
+
+
 async def apply_decision(d: dict, tid: str, principal_id: str) -> dict:
     """Carry out Sutradhar's action in the bank's ledger."""
     store.save_decision(d["decision_id"], d.get("session_id"), tid, d)
@@ -147,7 +159,7 @@ async def apply_decision(d: dict, tid: str, principal_id: str) -> dict:
     store.set_txn(tid, "scoring", d["decision_id"])
     approval = None
     if status == "completed":
-        store.complete_txn(tid)
+        await settle(tid)
     else:
         store.set_txn(tid, status)
         if status == "pending_step_up":
@@ -231,7 +243,9 @@ async def dashboard(request: Request):
         return redirect
     mandates = _mandate_views(user)
     ov = bank_view.overview(store, user)
-    return _page(request, "dashboard.html", user=user, nav="dashboard", txns=store.txns_for(user["id"], 6),
+    recent = store.txns_for(user["id"], 6) + [{**t, "incoming": True, "created_at": t["updated_at"]} for t in store.incoming_for(user["id"], 6)]
+    recent.sort(key=lambda t: t["created_at"], reverse=True)
+    return _page(request, "dashboard.html", user=user, nav="dashboard", txns=recent,
                  mandates=mandates, devices=store.devices_for(user["id"]), ov=ov,
                  insight=bank_view.insight(ov, mandates, len(store.pending_approvals(user["id"]))),
                  payees=store.principal_payees(user["id"]))
@@ -261,10 +275,13 @@ async def statement_page(request: Request, q: str | None = None):
         return redirect
     agents = {a["kid"]: a for a in store.agents()}
     txns = store.txns_for(user["id"], 200)
+    for t in store.incoming_for(user["id"], 200):
+        txns.append({**t, "incoming": True, "created_at": t["updated_at"]})
+    txns.sort(key=lambda t: t["created_at"], reverse=True)
     if q:
         names = {p["vpa"]: p["nickname"] for p in store.principal_payees(user["id"])}
         needle = q.strip().lower()
-        txns = [t for t in txns if needle in " ".join(str(x) for x in (t["vpa"], names.get(t["vpa"], ""), t.get("memo") or "",
+        txns = [t for t in txns if needle in " ".join(str(x) for x in (t["vpa"], names.get(t["vpa"], ""), t.get("memo") or "", t.get("from_name") or "",
                                                                        t["id"], t["amount"])).lower()]
     return _page(request, "statement.html", user=user, nav="statement", txns=txns, agents=agents, q=q or "")
 
@@ -359,7 +376,7 @@ async def open_account(request: Request):
     from .payee import hash_id
     f = await request.form()
     username = str(f.get("username", "")).strip().lower()
-    if not username.isalnum() or len(username) < 3 or store.principal_by_username(username):
+    if not username.isalnum() or len(username) < 3 or store.principal_by_username(username) or store.payee(upi_id(username)):
         return RedirectResponse("/open-account?error=username", status_code=303)
     if len(str(f.get("password", ""))) < 8:
         return RedirectResponse("/open-account?error=password", status_code=303)
@@ -606,7 +623,7 @@ async def api_approval_resolve(request: Request, aid: str):
         if t["amount"] > store.principal(user["id"])["balance"]:
             raise HTTPException(400, "Insufficient balance.")
         store.resolve_approval(aid, "approved")
-        store.complete_txn(t["id"])
+        await settle(t["id"])
     t = store.txn(t["id"])
     await hub.publish("txn", {"txn": t, "via": "customer step-up"})
     await hub.publish("ledger", {"principal_id": user["id"]})
@@ -853,7 +870,7 @@ async def resolve_hold(tid: str, verdict: str):
     if not t or t["status"] != "held" or verdict not in ("release", "reject"):
         raise HTTPException(404, "No such held payment.")
     if verdict == "release":
-        store.complete_txn(tid)
+        await settle(tid)
     else:
         store.set_txn(tid, "rejected")
     t = store.txn(tid)

@@ -126,3 +126,6 @@ body.stage-open .deck { opacity: 0; pointer-events: none; transition: opacity .2
 .sc-back > .reasons { flex-shrink: 1; min-height: 0; overflow: auto; }
 .mcard { align-items: flex-start; text-align: left; }
 .sc-out .note.ok { background: var(--ok-bg); color: var(--ok); }
+.toast.in { border-left: 4px solid #4fd18b; }
+.bump { animation: bump .9s cubic-bezier(.2,1.4,.4,1); color: var(--ok); }
+@keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.08); } 100% { transform: scale(1); } }

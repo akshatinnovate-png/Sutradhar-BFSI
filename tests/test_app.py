@@ -147,3 +147,26 @@ def test_pages_render():
     for path in ["/dashboard", "/transfer", "/payees", "/agents", "/approvals", "/statement", "/device"]:
         r = client.get(path)
         assert r.status_code == 200 and "ExampleBank" in r.text and "Sutradhar" in r.text, path
+
+
+def test_person_to_person_payment_reaches_the_other_customer():
+    store = web.store
+    asha, rahul = store.principal_by_username("asha"), store.principal_by_username("rahul")
+    assert store.principal_by_vpa("asha@examplebank")["id"] == asha["id"]
+    assert store.principal_by_vpa("freshmart@examplebank") is None  # merchants are not customers
+    tid = store.create_txn(principal_id=rahul["id"], channel="browser", vpa="asha@examplebank", amount=750, mcc="P2P")
+    before_a, before_r = asha["balance"], rahul["balance"]
+    assert store.complete_txn(tid)["id"] == asha["id"]
+    assert store.principal(asha["id"])["balance"] == before_a + 750
+    assert store.principal(rahul["id"])["balance"] == before_r - 750
+    assert store.complete_txn(tid) is None  # completing twice moves nothing
+    assert store.principal(asha["id"])["balance"] == before_a + 750
+    got = store.incoming_for(asha["id"])
+    assert got[0]["id"] == tid and got[0]["from_name"] == "Rahul Iyer"
+
+
+def test_customer_cannot_claim_a_merchant_upi_id():
+    client = TestClient(web.app, base_url="http://bank.local")
+    client.get("/open-account")
+    r = client.post("/open-account", data={"username": "freshmart", "password": "longenough1", "full_name": "X"}, follow_redirects=False)
+    assert "error=username" in r.headers["location"]

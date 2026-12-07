@@ -155,3 +155,5 @@ mark.glyph { background: #fde68a; border-radius: 3px; padding: 0 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 @media (max-width: 760px) { .shell { grid-template-columns: 1fr; padding: 10px; } .rail { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 10px; }
   .rail nav { flex-direction: row; } .rail .logo, .rail .bottom { margin: 0; } .search { min-width: 0; } }
+
+.credit { color: var(--ok); }

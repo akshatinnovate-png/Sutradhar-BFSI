@@ -51,9 +51,13 @@
   <section class="panel txns rise" style="--d:7">
     <h2>Transactions <a href="/statement">View all</a></h2>
     {% for t in txns[:3] %}
+      {% if t.incoming %}
+      <div class="tx"><div><div>{{ t.from_name }}</div><div class="muted small">Received · UPI</div></div><div class="amt credit">+{{ t.amount | rs }}</div></div>
+      {% else %}
       <div class="tx"><div><div>{{ payee_names.get(t.vpa) or t.vpa.split('@')[0] }}</div>
         <div class="muted small">{% if t.channel == 'agent' %}By AI agent{% else %}{{ MCC_LABELS.get(t.mcc, 'Payment') }}{% endif %} · {{ t.status | status }}</div></div>
         <div class="amt {{ 'muted strike' if t.status != 'completed' }}">−{{ t.amount | rs }}</div></div>
+      {% endif %}
     {% else %}<p class="muted">No transactions yet.</p>{% endfor %}
   </section>
   <section class="insight rise" style="--d:8">

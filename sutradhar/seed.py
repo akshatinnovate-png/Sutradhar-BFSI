@@ -75,9 +75,12 @@ def seed(reset: bool = False) -> Store:
                     ("sharmarent@examplebank", "Vikram Sharma (rent)")]:
         store.add_principal_payee(asha["id"], p, nick)
         store.add_principal_payee(rahul["id"], p, nick)
+    # Asha and Rahul have had each other saved for a couple of months.
+    store.add_principal_payee(asha["id"], "rahul@examplebank", "Rahul Iyer", at=time.time() - 60 * 86400)
+    store.add_principal_payee(rahul["id"], "asha@examplebank", "Asha Verma", at=time.time() - 60 * 86400)
     _history(store, asha["id"], rng)
     _history(store, rahul["id"], random.Random(11))
-    for pid, bal in [(asha["id"], 245_000), (rahul["id"], 182_500)]:
+    for pid, bal in [(asha["id"], 2_034_163), (rahul["id"], 182_500)]:
         cur = store.principal(pid)["balance"]
         store.adjust_balance(pid, bal - cur)
 
