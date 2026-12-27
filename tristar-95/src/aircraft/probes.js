@@ -33,7 +33,8 @@ vec3 pq(vec3 p){return (p-vec3(${ORG.map(v => v.toFixed(3))}))/vec3(${EXT.map(v 
 { vec3 wn=inverseTransformDirection(normal,viewMatrix), gn=normalize(vCn)*(gl_FrontFacing?1.:-1.); vec3 q=pq(vCk+gn*.07); vec4 A=texture(pA,q), C=texture(pB,q); vec3 L=A.rgb*2.-1.004; float f=A.a;
  float w=max(0.,f+2.*dot(L,wn)); vec3 wc=mix(pGnd,pSky,clamp(.5+1.1*L.y/(f+.02),0.,1.)); float ao=mix(.30,1.,C.r); vec3 irr=wc*w+pBnc*C.g*(.8+.2*wn.y)+pMin*ao+pLamp*C.b*${this.G.aft < -50 ? '(1.02+.14*wn.y)' : '(.78+.32*wn.y)'};
  reflectedLight.indirectDiffuse=irr*material.diffuseColor*ao; vec3 rd=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix); float so=clamp((f+2.6*dot(L,rd))*2.1,0.,1.);
- reflectedLight.indirectSpecular*=so*so*(3.-2.*so)*ao*${gl.toFixed(2)}+.03;
+ reflectedLight.indirectSpecular*=so*so*(3.-2.*so)*ao*${gl.toFixed(2)}+.03;${this.G.aft < -50 ? `
+ reflectedLight.indirectSpecular+=material.specularColor*(pLamp*C.b*(.45+1.15*smoothstep(-.2,.9,rd.y))+pBnc*C.g*.6+wc*f*.4)*ao*${(.95 * gl).toFixed(2)}*(1.-.35*material.roughness);` : ''}
 #ifdef USE_CLEARCOAT
  clearcoatSpecularIndirect*=so*ao+.02;
 #endif
