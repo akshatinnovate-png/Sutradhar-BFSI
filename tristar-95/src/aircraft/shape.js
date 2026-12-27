@@ -9,6 +9,8 @@ export const bot = spline([.2, .235, .33, .52, .88, 1.5, 2.77, 3.8, 4.9, 5.9, 7,
 export const wid = spline([.2, .235, .33, .52, .88, 1.48, 2.1, 2.77, 3.8, 4.9, 5.9, 7, 8, 9.5, 10.8, 33, 36, 38.5, 41, 43, 44.8, 46.7], [.01, .19, .39, .60, .87, 1.19, 1.5, 1.77, 2.14, 2.44, 2.64, 2.8, 2.9, 2.97, 2.985, 2.985, 2.93, 2.72, 2.28, 1.8, 1.35, .99]);
 /** fuselage section point, a = 0 crown .. PI keel */
 export function fus(s, a) { const t = top(s), b = bot(s), w = wid(s), ym = (t + b) / 2 - (s < 5 ? .10 * (1 - s / 5) * (t - b) / 2 : 0), c = Math.cos(a), h = c > 0 ? t - ym : ym - b; const e = s < 6 ? 1 + .04 * Math.sin(Math.min(1, s / 3) * Math.PI) : 1; return [ym + h * Math.sign(c) * Math.abs(c) ** e, w * Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** (s < 4 ? .96 : 1)]; }
+/** inverse of fus: section angle whose height is y */
+export function fusA(s, y) { const t = top(s), b = bot(s), ym = (t + b) / 2 - (s < 5 ? .10 * (1 - s / 5) * (t - b) / 2 : 0), e = s < 6 ? 1 + .04 * Math.sin(Math.min(1, s / 3) * Math.PI) : 1, q = (y - ym) / (y > ym ? t - ym : ym - b); return Math.acos(Math.sign(q) * Math.min(1, Math.abs(q)) ** (1 / e)); }
 // wing planform -------------------------------------------------------------
 export const W = { z0: 2.0, kink: 9.5, tip: 25.045, le: z => 19.8 + (z - 2.9) * .765, te: line([0, 2.9, 9.5, 25.045], [28.75, 29.8, 31.95, 39.55]), ref: line([0, 2.9, 9.5, 25.045], [-1.52, -1.50, -.66, .86]), thick: line([0, 2.9, 9.5, 25.045], [.128, .125, .108, .088]), inc: line([0, 2.9, 9.5, 25.045], [3.6, 3.4, 1.7, -1.2]) };
 export const chord = z => W.te(z) - W.le(z);
