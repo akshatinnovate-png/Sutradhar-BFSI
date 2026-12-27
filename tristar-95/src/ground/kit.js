@@ -51,15 +51,25 @@ function atlas() {
   text('noStep', 160, 60, '#d8d4c8', '#b0121b', ['NO STEP'], { border: '#b0121b' }); text('cap', 330, 90, '#d9a51c', '#17171a', ['S.W.L. 7000 KG'], { border: '#17171a' }); text('gse1', 200, 100, '#d9a51c', '#17171a', ['CL-07']); text('gse2', 200, 100, '#d9a51c', '#17171a', ['T-112']); text('gse3', 200, 100, '#d9a51c', '#17171a', ['BL-04']); text('gsd', 400, 70, '#d9a51c', '#17171a', ['GROUND SERVICES DEPT. BOMBAY'], { font: '600' }); text('keep', 300, 90, '#b0121b', '#fff', ['KEEP CLEAR', 'दूर रहें']); text('emstop', 150, 150, '#d9a51c', '#1a1a1a', ['EMERGENCY', 'STOP'], {}); text('ctl', 260, 170, '#2a2e33', '#e8e4d6', ['PLATFORM  ▲ ▼', 'BRIDGE  ▲ ▼', 'ROLLERS  IN  OUT', 'ENGINE  START STOP'], { font: '600' });
   text('hold1', 300, 150, '#e6e1d2', '#a60d18', ['FWD HOLD  C-1', 'MAX 12 LD-3'], { border: '#a60d18' }); text('hold2', 300, 150, '#e6e1d2', '#a60d18', ['CENTRE HOLD  C-2', 'MAX 7 LD-3'], { border: '#a60d18' }); text('hold3', 300, 150, '#e6e1d2', '#a60d18', ['AFT HOLD  C-3', 'BULK 14.2 M³'], { border: '#a60d18' }); text('nosmoke', 260, 110, '#b0121b', '#fff', ['NO SMOKING', 'धूम्रपान निषेध']); text('load', 330, 110, '#e6e1d2', '#20242a', ['DO NOT LOAD ABOVE THIS LINE'], { border: '#b0121b' }); text('locks', 330, 130, '#e2b21a', '#1a1a1a', ['CHECK ALL LOCKS UP', 'BEFORE CLOSING DOOR'], { border: '#1a1a1a' }); text('doorctl', 200, 200, '#30353a', '#e8e4d6', ['CARGO DOOR', 'OPEN ↑', '○', 'CLOSE ↓'], { font: '600' });
   text('lorry', 480, 100, '#7a1a14', '#f0c23a', ['GOODS CARRIER'], {}); text('horn', 620, 100, '#7a1a14', '#f3efe0', ['HORN  OK  PLEASE'], {}); text('plate', 300, 76, '#e9e6da', '#16181a', ['MWA 4471'], { font: '700', fam: '"B612 Mono"', border: '#16181a' }); text('permit', 420, 100, '#234a2c', '#f1e6b0', ['ALL INDIA PERMIT'], {});
+  text('tyreM', 520, 44, '#1b1a1a', '#7d7a74', ['50x20.0-20  32 PR   TUBELESS   225 MPH'], { font: '700' }); text('tyreN', 520, 44, '#1b1a1a', '#7d7a74', ['39x13-16  22 PR   TUBELESS   225 MPH'], { font: '700' }); text('strut', 200, 130, '#c9ccc7', '#23272a', ['SHOCK STRUT', 'FILL WITH FLUID', 'CHARGE WITH DRY N₂', 'ONLY'], { font: '600', border: '#23272a' }); text('towlim', 220, 70, '#b0121b', '#fff', ['MAX TOW TURN 65°']); text('tyrepsi', 300, 80, '#e4e1d9', '#23272a', ['TYRE PRESSURE 185 PSI'], { font: '700' }); text('nopush', 260, 80, '#e4e1d9', '#b0121b', ['NO PUSH'], { border: '#b0121b' }); text('jack', 180, 60, '#cfd1cc', '#23272a', ['JACK POINT'], { font: '700' }); text('rbf', 560, 76, '#b0121b', '#fff', ['REMOVE BEFORE FLIGHT']);
+  for (const r of ['LEK', 'LEJ']) text(r, 260, 110, '#e4e1d9', '#b5161f', [r], { fam: '"B612 Mono"', font: '700' });
   { // weave, dents and webbing live in a small corner as greyscale detail
     cell('net', 256, 256, (g, w, h) => { g.fillStyle = '#c9a227'; g.fillRect(0, 0, w, h); }); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; ATLAS.tex = t; return t;
 }
+// undercarriage wear: grease weeping down from the collars, brake dust and road film low down, stone chips on the leading faces, scuffed tread
+const GEARWEAR = `
+ { float low=smoothstep(-2.6,-4.6,vAp.y), run=kn(vec3(q.x*17.,q.y*1.7,q.z*17.))*.62+kn(vec3(q.x*47.,q.y*3.,q.z*47.))*.38, pt=1.-step(.84,vMt.x), side=1.-abs(vLn.y);
+ float oil=smoothstep(.46,.82,run)*side*(.35+.65*smoothstep(.3,.7,a))*d*d, film=smoothstep(.12,.80,a*.5+b*.5)*(.22+.78*low)*(.3+.7*d); vec3 c0=diffuseColor.rgb;
+ c0=mix(c0,c0*vec3(.30,.24,.18)+vec3(.010,.007,.004),oil*.80*pt); c0=mix(c0,vec3(.20,.165,.13)*(.6+.6*b),film*.62*pt*(1.-vMt.y*.5));
+ float und=smoothstep(.1,-.8,vLn.y); c0*=1.-und*.30*pt; float st1=smoothstep(.735,.77,kn(q*61.)*.6+kn(q*140.)*.4)*smoothstep(.1,.7,vLn.x)*pt*(1.-vMt.y); c0=mix(c0,vec3(.27,.27,.25),st1*.85);
+ float ty=step(.84,vMt.x)*step(c0.r,.06); c0=mix(c0,vec3(.115,.105,.09),ty*(.18+.50*smoothstep(.45,.8,a*.6+b*.4))*step(.94,vMt.x)); c0=mix(c0,vec3(.085,.078,.066),ty*.35*smoothstep(.4,.75,b)*(1.-step(.94,vMt.x)));
+ diffuseColor.rgb=c0; kD=clamp(kD+oil*.35*pt+film*.3*pt,0.,.85); roughnessFactor=clamp(roughnessFactor+film*.25*pt-oil*.10*pt,.05,1.); }`;
 let MAT = null;
 /** shared material. inside the aircraft daylight only arrives through an open door; hold lamps do the rest */
 export function kitMat() {
   if (MAT) return MAT; const U = { uAir: { value: new T.Matrix4() }, uDoorP: { value: [0, 1, 2].map(() => new T.Vector4()) }, uHoldL: { value: new T.Color(0, 0, 0) } }; MAT = {};
-  const mk = (o, tint) => { const m = patch(new T.MeshStandardMaterial({ map: ATLAS.tex || atlas(), vertexColors: true, roughness: 1, metalness: 1, ...o }), Object.assign(s => {
+  const mk = (o, tint, gw = 0) => { const m = patch(new T.MeshStandardMaterial({ map: ATLAS.tex || atlas(), vertexColors: true, roughness: 1, metalness: 1, ...o }), Object.assign(s => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMat; varying vec3 vMt, vLp, vLn, vAp; uniform mat4 uAir;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vMt=aMat; vLp=position; vLn=normal;').replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n q=instanceMatrix*q;\n#endif\n vAp=(uAir*modelMatrix*q).xyz; }').replace('#include <color_vertex>', '#include <color_vertex>\n vColor.xyz=color*color;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vMt, vLp, vLn, vAp; uniform vec4 uDoorP[3]; uniform vec3 uHoldL; float kD=0.;
@@ -67,13 +77,15 @@ float kh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y
 float kn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(kh(i),kh(i+vec3(1,0,0)),f.x),mix(kh(i+vec3(0,1,0)),kh(i+vec3(1,1,0)),f.x),f.y),mix(mix(kh(i+vec3(0,0,1)),kh(i+vec3(1,0,1)),f.x),mix(kh(i+vec3(0,1,1)),kh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=vMt.x; { vec3 q=vLp+20.; float a=kn(q*2.3),b=kn(q*9.)*.6+kn(q*27.)*.4,c=kn(q*90.),st=kn(q*vec3(37.,5.,37.))*.6+kn(q*vec3(83.,11.,83.))*.4, up=clamp(vLn.y,0.,1.), d=vMt.z;
  kD=clamp(d*(smoothstep(.36,.86,a*.45+b*.55)*.36+up*.14+smoothstep(.55,.85,st)*(1.-abs(vLn.y))*.34),0.,.8); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.44,.38,.31)+vec3(.012,.010,.007),kD); diffuseColor.rgb*=.93+.14*b;
- float ch=smoothstep(.755,.79,b*.5+c*.35+d*.13)*step(.45,d)*(1.-vMt.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.12,.085),ch*.5); roughnessFactor=clamp(roughnessFactor+kD*.35+(b-.5)*.12,.05,1.); }`)
+ float ch=smoothstep(.755,.79,b*.5+c*.35+d*.13)*step(.45,d)*(1.-vMt.y)*step(vMt.x,.84); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.12,.085),ch*.5);${gw ? GEARWEAR : ''} roughnessFactor=clamp(roughnessFactor+kD*.35+(b-.5)*.12,.05,1.); }`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMt.y*(1.-kD*.6);')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
- { float in_=step(length(vec2(vAp.y-.13,vAp.z)),3.10)*step(vAp.y,-.56)*step(-11.9,vAp.x)*step(vAp.x,16.7), g=0.; for(int i=0;i<3;i++){ vec3 e=vec3(uDoorP[i].x,-1.5,2.35)-vAp; g+=uDoorP[i].w*exp(-length(e*vec3(1.,.7,.55))/1.05); } float k=mix(1.,clamp(.015+g*1.5,0.,1.),in_); reflectedLight.indirectDiffuse*=k; reflectedLight.indirectSpecular*=k*k;
+ { float in_=step(length(vec2(vAp.y-.13,vAp.z)),3.10)*step(vAp.y,-.56)*step(-11.9,vAp.x)*step(vAp.x,16.7)*(1.-.85*step(-2.7,vAp.x)*step(vAp.x,.32)), g=0.; for(int i=0;i<3;i++){ vec3 e=vec3(uDoorP[i].x,-1.5,2.35)-vAp; g+=uDoorP[i].w*exp(-length(e*vec3(1.,.7,.55))/1.05); } float k=mix(1.,clamp(.015+g*1.5,0.,1.),in_); reflectedLight.indirectDiffuse*=k; reflectedLight.indirectSpecular*=k*k;
  vec3 N=inverseTransformDirection(normal,viewMatrix); reflectedLight.indirectDiffuse+=in_*uHoldL*diffuseColor.rgb*(.62+.38*smoothstep(-2.5,-.9,vAp.y)); reflectedLight.indirectSpecular+=in_*uHoldL*.10*(1.-vMt.x); }`);
   }, { key: 'kit' + tint })); return m; };
-  MAT.std = mk({}, 0); MAT.dbl = mk({ side: T.DoubleSide }, 1); MAT.net = mk({ map: null, side: T.DoubleSide, alphaTest: .5, alphaMap: netTex() }, 2); MAT.U = U; return MAT;
+  MAT.std = mk({}, 0); MAT.gear = mk({}, 3, 1); MAT.dbl = mk({ side: T.DoubleSide }, 1); MAT.net = mk({ map: null, side: T.DoubleSide, alphaTest: .5, alphaMap: netTex() }, 2); MAT.U = U; return MAT;
 }
 function netTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#fff'; g.lineWidth = 15; g.strokeRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; }
-export function mesh(ink, side = 'std') { const m = new T.Mesh(ink.geo(), kitMat()[side]); m.castShadow = m.receiveShadow = true; return m; }
+export function mesh(ink, side = 'std') { const m = new T.Mesh(ink.geo(), kitMat()[side]); m.castShadow = m.receiveShadow = true; m.onBeforeRender = sync; return m; }
+/** inside-the-aircraft lighting needs the airframe matrix of this very frame */
+export const HOST = { ac: null }; export const sync = () => { if (HOST.ac) MAT.U.uAir.value.copy(HOST.ac.g.matrixWorld).invert(); };

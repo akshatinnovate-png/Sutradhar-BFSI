@@ -3,7 +3,7 @@
 // generators, so the whole scene runs on simulation time and speeds up with it.
 // Ops frame: the airframe's axes (X forward, Z starboard) with y = 0 on the concrete.
 import * as T from '../../lib/three.module.min.js';
-import { mesh, Ink, rng, mix } from './kit.js';
+import { mesh, Ink, rng, mix, sync } from './kit.js';
 import { ld3, containerLoader, tug, dolly, beltLoader, cart, lorry, clutter, Path } from './vehicles.js';
 import { library, stack } from './luggage.js';
 import { CARGO, SLOTS, BAY, skinZ, Holds } from '../aircraft/hold.js';
@@ -38,7 +38,7 @@ export class GroundOps {
   reset() { this.jobs = []; for (const h of this.hands) h.dispose(); this.hands = []; this.g.clear(); for (const c of this.cont) c.g.removeFromParent(); this.cont = []; for (const b of this.bags) b.m.removeFromParent(); this.bags = []; this.crew = {}; this.mode = null; for (const d of this.ac.cargo) d.target = 0; this.props = null; this.tail = this.lanes = 0; }
   get active() { return !!this.mode || this.ac.cargo.some(d => d.open > 0); }
   // ------------------------------------------------ containers and bags
-  box(i) { const v = [2, 0, 1, 2, 0, 2, 1, 2][i % 8], key = v + '/' + i % 8; const m = this.cache[key] || (this.cache[key] = ld3(v, i % 8 * 7 + 3, i % 8)); return m.clone(); }
+  box(i) { const v = [2, 0, 1, 2, 0, 2, 1, 2][i % 8], key = v + '/' + i % 8; const m = this.cache[key] || (this.cache[key] = ld3(v, i % 8 * 7 + 3, i % 8)); const c = m.clone(); c.traverse(o => { if (o.isMesh) o.onBeforeRender = sync; }); return c; }
   add(i, dir) { const g = this.box(i); this.g.add(g); const c = { g, dir, i, x: 0, y: 0, z: 0, k: 1, put(x, y, z) { c.x = x; c.y = y; c.z = z; g.position.set(x, y, z - 1.0035 * dir * c.k); g.rotation.y = dir > 0 ? 0 : Math.PI; g.scale.z = c.k; } }; this.cont.push(c); return c; }
   slotAt(s) { return [X(s.s), this.h + BAY[s.bay].fl + Y0, s.dir * 1.0035 * s.k + s.z0]; }
   fill(full) { for (const c of this.cont) c.g.removeFromParent(); this.cont = []; this.slots = {}; for (const b of ['fwd', 'aft']) this.slots[b] = SLOTS[b].map((s, i) => { let c = null; if (full) { c = this.add(i + (b === 'aft' ? 5 : 0), s.dir); c.k = s.k; c.put(...this.slotAt(s)); } return { ...s, c }; }); for (const b of this.bags) b.m.removeFromParent(); this.bags = []; this.bulkPlan = stack([X(38.7), X(37.72)], [0, 1.05], [-1.15, 1.15], 11, { max: 22, fill: 1, inside: (x, y, z, a, h, c) => { const s = S0 - x, w = skinZ(s, BAY.bulk.fl + y) - .13; return Math.abs(z) + c / 2 < w; } }); if (full) this.bulkPlan.forEach(p => { const b = this.bag(p.b); this.stow(b, p); b.at = 'hold'; b.plan = p; }); }
