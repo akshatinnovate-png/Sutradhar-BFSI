@@ -2,7 +2,7 @@
 // part, what kind of motion it makes and about which pivot; the current position of each part sits in a one-row float texture read by the vertex shader.
 import * as T from '../../lib/three.module.min.js';
 import { Buf } from './mesh.js';
-export const HX = 0, SY = 1, HY = 2, SX = 3, HZ = 4;
+export const HX = 0, SY = 1, HY = 2, SX = 3, HZ = 4, PLUG = 5;
 export class Movers {
   constructor(n = 512) { this.n = n; this.v = new Float32Array(n); this.goal = new Float32Array(n); this.rate = new Float32Array(n).fill(3); this.c = 0; this.tex = new T.DataTexture(this.v, n, 1, T.RedFormat, T.FloatType); this.tex.needsUpdate = true; this.bufs = {}; this.live = new Set(); }
   /** reserve a part; w is the travel (rad or m) at value 1, or a function of the vertex for parts that stretch */
@@ -16,8 +16,8 @@ export class Movers {
     s.uniforms.uMv = { value: this.tex }; const f = `attribute vec3 aMv, aPv; uniform sampler2D uMv;
 vec3 mvR(vec3 p,float a){ float c=cos(a),s=sin(a); if(aMv.y<.5) return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z); if(aMv.y<2.5) return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z); }`;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + f).replace('#include <begin_vertex>', `#include <begin_vertex>
-{ float v=texelFetch(uMv,ivec2(int(aMv.x+.5),0),0).r*aMv.z; if(aMv.y>.5&&aMv.y<1.5) transformed.y+=v; else if(aMv.y>2.5&&aMv.y<3.5) transformed.x+=v; else transformed=aPv+mvR(transformed-aPv,v); }`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-{ float v=texelFetch(uMv,ivec2(int(aMv.x+.5),0),0).r*aMv.z; if(aMv.y<.5||(aMv.y>1.5&&aMv.y<2.5)||aMv.y>3.5) objectNormal=mvR(objectNormal,v); }`); return s;
+{ float v=texelFetch(uMv,ivec2(int(aMv.x+.5),0),0).r*aMv.z; if(aMv.y>.5&&aMv.y<1.5) transformed.y+=v; else if(aMv.y>2.5&&aMv.y<3.5) transformed.x+=v; else if(aMv.y>4.5){ transformed.y=min(transformed.y+v,aPv.y+aPv.z-.10); float u=(transformed.y-aPv.y)/aPv.z; transformed.z=sign(transformed.z)*min(abs(transformed.z),max(.02,aPv.x*sqrt(max(0.,1.-u*u))-.06)); } else transformed=aPv+mvR(transformed-aPv,v); }`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+{ float v=texelFetch(uMv,ivec2(int(aMv.x+.5),0),0).r*aMv.z; if(aMv.y<.5||(aMv.y>1.5&&aMv.y<2.5)||(aMv.y>3.5&&aMv.y<4.5)) objectNormal=mvR(objectNormal,v); }`); return s;
   }
   /** wraps a finished material (after probe patching) so its vertices follow their part */
   patch(m) { const o = m.onBeforeCompile, k = m.customProgramCacheKey?.() || ''; m.onBeforeCompile = (s, r) => { o?.call(m, s, r); this.glsl(s); }; m.customProgramCacheKey = () => k + 'mv'; return m; }
