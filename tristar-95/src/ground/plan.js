@@ -24,13 +24,17 @@ export const ROADS = {
   east: new Path(line(-4400, 4400, x => [x, 2480 + 90 * S(x / 1000)], 60), { w: 20, lanes: 2, kind: 1 }),
   marine: new Path(line(-4400, 4400, x => [x, coast(x) + 40], 160), { w: 22, lanes: 3, kind: 2 }),
   south: new Path(line(-2500, 4400, z => [-2250 + 130 * S(z / 900), z], 60), { w: 18, lanes: 2, kind: 1 }),
+  mg: new Path(line(-1030, 1000, x => [x, -2925 + 6 * S(x / 260)], 40), { w: 18, lanes: 2, kind: 1 }),
+  veer: new Path(line(-3150, -2690, z => [-46, z], 12), { w: 16, lanes: 2, kind: 1 }),
+  dn: new Path(line(-3100, -2690, z => [336, z], 12), { w: 16, lanes: 2, kind: 1 }),
+  cuffe: new Path(line(-3110, -2690, z => [706, z], 12), { w: 16, lanes: 2, kind: 1 }),
   link: new Path(line(-2560, 2480, z => [1480 + 70 * S(z / 800), z], 40), { w: 18, lanes: 2, kind: 1 })
 };
 // loops and slip roads of the interchange, all at grade
 { const [cx, cz] = OVER; let k = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const R = 44, x0 = cx + a * (R + 26), z0 = cz + b * (R + 22); ROADS['loop' + k] = new Path(Array.from({ length: 20 }, (_, i) => { const t = i / 20 * 6.2832; return [x0 + Math.cos(t) * R, z0 + S(t) * R]; }), { w: 8, lanes: 1, kind: 3, closed: true, d: 5 }); ROADS['slip' + k++] = new Path([[cx + a * 200, cz + b * 16], [cx + a * 135, cz + b * 40], [cx + a * 92, cz + b * 92], [cx + a * 40, cz + b * 135], [cx + a * 14, cz + b * 200]], { w: 8, lanes: 1, kind: 3, d: 6 }); } }
 export const RAIL = { west: new Path(line(-4400, 4400, x => [x, -2640 + 70 * S(x / 1500), 0], 80), { w: 24, kind: 9, d: 8 }), harbour: new Path(line(-2560, 4400, z => [-905 + 60 * S(z / 1400), z, 0], 80), { w: 14, kind: 8, d: 8 }) };
 export const RIVER = new Path([[-1760, -2760], [-1560, -2280], [-1610, -1750], [-1360, -1120], [-1500, -300], [-1260, 520], [-1420, 1400], [-1130, 2300], [-1320, 3400], [-1220, 4500]], { d: 14, w: 74 });
-export const PLACES = { stadium: [-1130, -520], temple: [-742, 236], mosque: [-1010, 1010], clock: [-1980, -1260], maidan: [-1160, -120, 190, 150], oval: [560, -760, 170, 120], shivaji: [-760, -2230, 200, 120], church: [640, 420], dairy: [420, 1500, 260, 170] };
+export const PLACES = { stadium: [-1130, -520], temple: [-742, 236], mosque: [-1010, 1010], clock: [-1980, -1260], maidan: [-1160, -120, 190, 150], oval: [560, -760, 170, 120], shivaji: [-760, -2230, 200, 120], church: [640, 420], maidan2: [-330, -3040, 190, 150], apollo: [462, -3148, 60, 26], dairy: [420, 1500, 260, 170] };
 /** airfield fence, clockwise */
 export const FENCE = [[-468, -1790], [-468, 1790], [-20, 1790], [-20, 470], [150, 470], [150, -520], [-20, -520], [-20, -1790]];
 export const airside = (x, z, m = 0) => (x > -468 - m && x < -20 + m && Math.abs(z) < 1790 + m) || (x > -30 - m && x < 215 + m && z > -520 - m && z < 470 + m);
