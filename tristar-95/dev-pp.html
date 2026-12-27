@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>people bench</title><style>body{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import * as T from './lib/three.module.min.js'; import {People,Person,POSE,Rig} from './src/aircraft/people.js'; import {Probes,CABIN} from './src/aircraft/probes.js';
+window.err=[];addEventListener('error',e=>err.push(e.message));addEventListener('unhandledrejection',e=>err.push(String(e.reason&&e.reason.stack||e.reason)));
+const r=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight,false);r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;
+const S=new T.Scene();S.background=new T.Color('#77736a');const pm=new T.PMREMGenerator(r),es=new T.Scene();es.background=new T.Color('#98928a');{const q=new T.Mesh(new T.BoxGeometry(6,.1,2),new T.MeshBasicMaterial({color:new T.Color(6,5.6,5)}));q.position.y=3;es.add(q);}S.environment=pm.fromScene(es).texture;
+const pr=new Probes(null,CABIN);pr.u.pLamp.value.setRGB(1.5,1.38,1.2);const L=new T.DirectionalLight('#ffe9cf',2.0);L.position.set(4,3,-3);L.castShadow=true;L.shadow.mapSize.set(2048,2048);Object.assign(L.shadow.camera,{left:-2,right:2,top:2.4,bottom:-1});L.shadow.bias=-.0004;L.shadow.normalBias=.006;L.shadow.radius=4;S.add(L);
+{const a=pr.u.pB.value.image.data;for(let i=0;i<a.length;i+=4)a.set([255,30,190,0],i);const b=pr.u.pA.value.image.data;for(let i=0;i<b.length;i+=4)b.set([128,128,128,0],i);}
+const lib=window.lib=await People.load();window.T=T;window.POSE=POSE;window.Person=Person;window.ps={};const cam=window.cam=new T.PerspectiveCamera(30,innerWidth/innerHeight,.05,50);
+window.show=(list,p,t,fov=30)=>{for(const q of Object.values(ps))q.g.visible=false;list.forEach(([n,o,pose,z=0,yaw=0,x=0])=>{const k=n+JSON.stringify(o||{});const q=ps[k]=ps[k]||new Person(lib,n,{probes:pr,...(o||{})});if(!q.g.parent)S.add(q.g);q.g.visible=true;q.g.position.set(x,0,z);q.g.rotation.y=yaw;q.face.blink=0;q.apply(pose?pose(q.rig):POSE.idle(0));});cam.aspect=innerWidth/innerHeight;cam.fov=fov;cam.position.set(...p);cam.lookAt(...t);cam.updateProjectionMatrix();r.render(S,cam);return err.join('\n')};window.READY=1;
+</script>
