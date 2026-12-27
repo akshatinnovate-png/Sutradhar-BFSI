@@ -1,0 +1,22 @@
+// Where feet can go out of doors: everything flat is ground, everything between knee and shoulder is in the way. City blocks are boxes in a hash;
+// the airport, the parked aircraft and the landmarks are traced once from their own triangles into half-metre cells.
+import * as T from '../lib/three.module.min.js';
+import { plan } from './ground/plan.js';
+const C = .5, OFF = 20000, W = 40000, LO = .35, HI = 1.75, nap = () => new Promise(r => setTimeout(r, 0)), key = (i, j) => (i + OFF) * W + j + OFF;
+export class Ground {
+  constructor() { this.tiles = new Map(); this.box = new Map(); this.pl = plan(); this.own = null; }
+  boxes(list) { for (const b of list) { const [x, , z, w, , d, a] = b, r = Math.hypot(w, d) / 2, o = [x, z, w / 2, d / 2, Math.cos(a), Math.sin(a)]; for (let i = Math.floor((x - r) / 40); i <= (x + r) / 40; i++) for (let j = Math.floor((z - r) / 40); j <= (z + r) / 40; j++) { const k = key(i, j); let L = this.box.get(k); if (!L) this.box.set(k, L = []); L.push(o); } } }
+  /** draws the outline of every triangle where it crosses the walking band */
+  async trace(root, skip = new Set(), inst = 0) {
+    const L = [], M = new T.Matrix4(), I = new T.Matrix4(), v = [0, 1, 2].map(() => new T.Vector3()); root.updateWorldMatrix(true, true); I.copy(root.matrixWorld).invert(); const visit = o => { if (skip.has(o)) return; if (o.isMesh && !o.material.transparent && (!o.isInstancedMesh || o.count <= inst)) L.push(o); for (const c of o.children) visit(c); }; visit(root); let n = 0;
+    for (const o of L) { const g = o.geometry, p = g.attributes.position; if (!p) continue; const ix = g.index, N = ix ? ix.count : p.count, K = o.isInstancedMesh ? o.count : 1; for (let k = 0; k < K; k++) { M.multiplyMatrices(I, o.matrixWorld); if (o.isInstancedMesh) { const q = new T.Matrix4(); o.getMatrixAt(k, q); M.multiply(q); } for (let i = 0; i < N; i += 3) { let lo = 1e9, hi = -1e9; for (let c = 0; c < 3; c++) { v[c].fromBufferAttribute(p, ix ? ix.getX(i + c) : i + c).applyMatrix4(M); lo = Math.min(lo, v[c].y); hi = Math.max(hi, v[c].y); } if (hi > LO && lo < HI) this.tri(v); if (++n > 60000) { n = 0; await nap(); } } } }
+  }
+  tri(v) { const P = []; for (let c = 0; c < 3; c++) { const a = v[c], b = v[(c + 1) % 3]; let t0 = 0, t1 = 1; const d = b.y - a.y; if (Math.abs(d) < 1e-6) { if (a.y < LO || a.y > HI) continue; } else { const p = (LO - a.y) / d, q = (HI - a.y) / d; t0 = Math.max(0, Math.min(p, q)); t1 = Math.min(1, Math.max(p, q)); if (t1 <= t0) continue; } P.push([a.x + (b.x - a.x) * t0, a.z + (b.z - a.z) * t0], [a.x + (b.x - a.x) * t1, a.z + (b.z - a.z) * t1]); } for (let i = 1; i < P.length; i++) this.seg(P[i - 1], P[i]); if (P.length === 1) this.seg(P[0], P[0]); }
+  seg(a, b) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.min(400, Math.ceil(L / .4)) || 1; for (let i = 0; i <= n; i++) this.mark(Math.floor((a[0] + (b[0] - a[0]) * i / n) / C), Math.floor((a[1] + (b[1] - a[1]) * i / n) / C)); }
+  mark(i, j) { if (i > 8640 || i < -8640 || j > 8640 || j < -8040) return; const k = key(i >> 7, j >> 7); let t = this.tiles.get(k); if (!t) this.tiles.set(k, t = new Uint32Array(512)); const b = (i & 127) * 128 + (j & 127); t[b >> 5] |= 1 << (b & 31); }
+  hit(x, z) { const ci = Math.floor(x / C), cj = Math.floor(z / C), t = this.tiles.get(key(ci >> 7, cj >> 7)); if (t) { const b = (ci & 127) * 128 + (cj & 127); if (t[b >> 5] >>> (b & 31) & 1) return true; } const L = this.box.get(key(Math.floor(x / 40), Math.floor(z / 40))); if (L) for (const b of L) { const dx = x - b[0], dz = z - b[1], u = b[4] * dx - b[5] * dz, w = b[5] * dx + b[4] * dz; if (Math.abs(u) < b[2] + .25 && Math.abs(w) < b[3] + .25) return true; } return false; }
+  /** can somebody stand at (x, z) */
+  ok(x, z) { if (Math.abs(x) > 4300 || z > 4300 || z < -4000 || (this.pl.at(x, z) & 4 && !(this.pl.at(x, z) & 3))) return false; if (this.own) for (const o of this.own) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < o[2] ** 2) return false; return !this.hit(x, z); }
+  /** nearest free spot, searched in widening rings */
+  near(x, z, R = 60) { if (this.ok(x, z)) return [x, z]; for (let r = .7; r < R; r += .7) for (let i = 0, n = Math.ceil(r * 5); i < n; i++) { const a = i / n * 6.2832, p = x + Math.cos(a) * r, q = z + Math.sin(a) * r; if (this.ok(p, q) && this.ok(p + .6, q) && this.ok(p - .6, q) && this.ok(p, q + .6) && this.ok(p, q - .6)) return [p, q]; } return null; }
+}
