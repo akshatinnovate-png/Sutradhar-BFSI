@@ -98,7 +98,7 @@ export class Airport {
     this.add(B, true); this.wl = patch(new T.MeshStandardMaterial({ color: '#d8dad4', roughness: .1, emissive: '#ffe2ac', emissiveIntensity: .5 })); this.g.add(new T.Mesh(W.geo(), this.wl)); rr.append(this.redG); this.g.add(new T.Mesh(rr.geo(), this.red));
   }
   /** neighbours on the other gates */
-  ramp() { const B = new Ink(); twin(B, null, -2, -102, {}); slimBridge(B, -102, 'gate4'); slimBridge(B, -172, 'gate3'); twin(B, null, 4, 78, { L: 46, r: 1.95, S: 34, y0: 3.7, band: '#1f3f7a' }); slimBridge(B, 78, 'gate6'); this.add(B); }
+  ramp() { const B = new Ink(); twin(B, null, -2, -102, {}); slimBridge(B, -102, 'gate4'); slimBridge(B, -172, 'gate3'); twin(B, null, 4, 90, { L: 46, r: 1.95, S: 34, y0: 3.7, band: '#1f3f7a' }); slimBridge(B, 90, 'gate6'); this.add(B); }
   /** apartment blocks, chawls and shanties beyond the wall and behind the terminal */
   city() {
     const r = this.r, I = [], D = [], C = ['#c9b998', '#bfa98a', '#c8c2ae', '#b8b9a6', '#cbae8f', '#a9b2ac', '#c7a7a0', '#d0c9b8', '#b4a58c', '#9fa9a0', '#c4b07a']; const put = (x, z, w, h, d, a) => { I.push([x, 0, z, w, h, d, a, C[r() * C.length | 0], .82 + r() * .3]); if (h > 9) { const c = Math.cos(a), s = Math.sin(a), q = (u, v, W, H, L) => D.push([x + c * u + s * v, h, z - s * u + c * v, W, H, L, a, '#a8a08c', .8 + r() * .3]); q(w * .18, d * .1, 4.2, 3.2, 4.8); for (let k = 0; k < 1 + r() * 3; k++) q((r() - .5) * w * .7, (r() - .5) * d * .7, 2, 1.6, 2); } }, free = (x, z, q) => this.ban.every(b => (b[0] - x) ** 2 + (b[1] - z) ** 2 > (b[2] + q) ** 2);

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Gate 5, Bombay 1995</title>
+<meta name="claude:search" content="A first-person 3D airport scene set in 1995: a departure lounge, a steel boarding bridge and a parked Air India Lockheed L-1011 TriStar at Gate 5. Walk from the lounge into the cabin, sit in seats, open bins and blinds, drive the bridge, or fly a free camera and open the cargo holds. Part of a TriStar flight simulator, in the spirit of GeoFS.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light">
+<style>
+@font-face{font-family:'Rozha One';src:url(lib/fonts/rozha-one-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:Mukta;font-weight:400;src:url(lib/fonts/mukta-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:Mukta;font-weight:600;src:url(lib/fonts/mukta-latin-600-normal.woff2);font-display:swap}
+:root{--red:#b3141b;--deep:#7c0d13;--ivory:#f4ead2;--ochre:#c98a1b;--ink:#2a130c;--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#9fb0bb;color:var(--ink);font:17px/1.45 Mukta,'Noto Sans',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+.old canvas{filter:sepia(.34) saturate(1.12) contrast(1.04)}
+button,select{font:600 16px/1.2 Mukta,system-ui,sans-serif;min-height:44px;padding:8px 16px;border:0;border-radius:3px;background:var(--ivory);color:var(--ink);cursor:pointer}
+button:hover,select:hover{background:#fff6e2}:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ochre);color:#200d05}
+.go{background:var(--red);color:var(--ivory)}.go:hover{background:#cb1c24}
+#hello{position:fixed;inset:0;display:flex;align-items:flex-end;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(28px + var(--b)) calc(20px + var(--l))}
+#hello>div{width:min(560px,100%);background:var(--red);color:var(--ivory);padding:26px 28px 28px;border-radius:4px;box-shadow:0 18px 60px rgba(40,10,0,.35)}
+h1{font:400 clamp(38px,7vw,52px)/1.02 'Rozha One',Georgia,serif;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 18px;max-width:52ch}#start{display:flex;flex-wrap:wrap;gap:10px}#start .go{background:var(--ivory);color:var(--deep)}#start .alt{background:var(--deep);color:var(--ivory)}#start .alt:hover{background:#63090e}
+#track{height:6px;background:var(--deep);border-radius:3px;overflow:hidden}#bar{height:100%;width:2%;background:#f0b93a;transition:width .3s}#msg{margin:8px 0 0;font-size:15px}
+#top{position:fixed;top:calc(12px + var(--t));right:calc(12px + var(--r));left:calc(12px + var(--l));display:none;flex-wrap:wrap;gap:8px;justify-content:flex-end;pointer-events:none}#top>*{pointer-events:auto;box-shadow:0 2px 10px rgba(30,10,0,.25)}.play #top{display:flex}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,250,235,.85);box-shadow:0 0 0 1px rgba(30,15,5,.4);display:none;transition:transform .12s}.play #dot{display:block}#dot.on{transform:scale(2.4);background:#f0b93a}
+#use{position:fixed;left:50%;bottom:calc(86px + var(--b));transform:translateX(-50%);background:var(--red);color:var(--ivory);padding:10px 18px;max-width:min(90vw,440px);box-shadow:0 4px 18px rgba(30,10,0,.35)}#use kbd{font:inherit;background:var(--ivory);color:var(--deep);border-radius:2px;padding:1px 8px;margin-right:10px}
+#say{position:fixed;left:50%;bottom:calc(28px + var(--b));transform:translateX(-50%);width:max-content;max-width:min(92vw,620px);background:rgba(42,19,12,.88);color:var(--ivory);padding:8px 16px;border-radius:3px;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#say.on{opacity:1}
+.box{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow:auto;background:var(--ivory);border-top:8px solid var(--red);border-radius:4px;padding:22px 24px 24px;box-shadow:0 20px 70px rgba(40,10,0,.45)}.box h2{font:400 30px/1.1 'Rozha One',Georgia,serif;color:var(--deep);margin:0 0 8px}.box .row{display:flex;flex-wrap:wrap;gap:10px}.box .go:hover{color:#fff}.box button:not(.go){background:#e2d2a8}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 18px}dt{font-weight:600;color:var(--deep)}dd{margin:0}
+#pad{position:fixed;left:calc(22px + var(--l));bottom:calc(26px + var(--b));width:116px;height:116px;border-radius:50%;background:rgba(244,234,210,.32);border:2px solid rgba(244,234,210,.7);touch-action:none;display:none}.play #pad:not([hidden]){display:grid;place-items:center}#pad i{width:50px;height:50px;border-radius:50%;background:var(--ivory)}
+#err{position:fixed;inset:auto 16px 16px;background:var(--deep);color:var(--ivory);padding:16px 20px;border-radius:4px}
+@media(max-width:640px){#top{gap:6px}#top>*{font-size:14px;padding:6px 10px}#say{bottom:calc(152px + var(--b))}#use{bottom:calc(200px + var(--b))}#use kbd{display:none}#hello>div{padding:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="view" tabindex="0" aria-label="3D view of Gate 5"></canvas>
+<div id="hello"><div><h1>Gate 5, Bombay 1995</h1><p>Your TriStar is on the stand. Board through the bridge, or go down to the ramp and open the cargo holds.</p>
+<div id="load"><div id="track"><div id="bar"></div></div><p id="msg" aria-live="polite">Loading</p></div>
+<div id="start" hidden><button id="go" class="go">Walk to the aircraft</button><button id="ramp" class="alt">Free camera on the ramp</button></div></div></div>
+<div id="top"><button id="cam" aria-pressed="false">Free camera</button><button id="dock">Move bridge</button><select id="time" aria-label="Time of day"><option value="afternoon">Afternoon</option><option value="noon">Midday</option><option value="dusk">Sunset</option><option value="night">Night</option></select><button id="tint" aria-pressed="false">Old film tint</button><button id="mute" aria-pressed="false">Mute</button><button id="hb">Help</button></div>
+<div id="dot"></div><button id="use" hidden><kbd>E</kbd><span id="usel"></span></button><div id="say" role="status"></div><div id="pad" hidden><i></i></div>
+<div id="ask" class="box" role="dialog" aria-labelledby="askh" hidden><h2 id="askh">Takeoff or landing?</h2><p>For takeoff the holds are empty and the crew loads them. For landing they are full and the crew unloads.</p><div class="row"><button id="dep" class="go">Takeoff, load bags</button><button id="arr" class="go">Landing, unload bags</button></div></div>
+<div id="help" class="box" role="dialog" aria-labelledby="hh" hidden><h2 id="hh">Controls</h2><dl><dt>W A S D</dt><dd>Walk or fly. Shift to go faster</dd><dt>Mouse</dt><dd>Drag to look. Click once to lock the pointer, Esc to release it</dd><dt>E</dt><dd>Use what the dot is on: doors, seats, bins, blinds, bridge desk</dd><dt>Ctrl + 1, or F</dt><dd>Free camera. Some browsers keep Ctrl + 1 for tabs, so F does the same</dd><dt>R, C</dt><dd>Free camera up and down</dd><dt>B</dt><dd>Drive the bridge on or off</dd></dl><button id="hx" class="go">Close</button></div>
+<div id="err" role="alert" hidden></div>
+<script type="module" src="src/gate.js"></script></body></html>
