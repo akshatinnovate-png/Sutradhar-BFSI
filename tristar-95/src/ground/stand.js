@@ -113,7 +113,7 @@ vec3 room(vec3 p,vec3 r){ float yF=4.3,yC=7.75,xB=${(FACE + 11).toFixed(1)}; flo
 }
 export class Stand {
   constructor({ renderer = null, terminal = true } = {}) {
-    this.g = new T.Group(); this.mat = groundMat(renderer); const ge = new T.PlaneGeometry(26000, 26000, 1, 1); ge.rotateX(-Math.PI / 2); const m = this.ground = new T.Mesh(ge, this.mat); m.receiveShadow = true; m.renderOrder = -9.5; this.g.add(m); this.edge(); if (terminal) this.terminal(); this.clutter();
+    this.g = new T.Group(); this.mat = groundMat(renderer); const ge = new T.PlaneGeometry(26000, 26000, 1, 1); ge.rotateX(-Math.PI / 2); const m = this.ground = new T.Mesh(ge, this.mat); m.receiveShadow = true; m.renderOrder = -9.5; Object.assign(this.mat, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 240 }); this.g.add(m); this.edge(); if (terminal) this.terminal(); this.clutter();
   }
   set plane(v) { this.mat.userData.U.uPlane.value = v ? 1 : 0; }
   set wet(v) { this.mat.userData.U.uWet.value = v; }
