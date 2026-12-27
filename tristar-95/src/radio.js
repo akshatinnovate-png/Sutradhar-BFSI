@@ -21,6 +21,8 @@ export class Radio {
   set(hear, quiet) { if (hear === this.on && quiet === this.mute) return; const was = this.on && !this.mute; this.on = hear; this.mute = quiet; if (was && !(hear && !quiet)) { try { this.syn?.cancel(); } catch { } if (this.st) this.st.gain.value = 0; if (this.now) this.end = Math.min(this.end, this.t + 1.5 + this.now.text.length * .03); } }
   /** somebody on the telephone: clear, no static, over the top of the radio */
   phone(from, text) { this.show({ from, side: 'tel', text }); if (this.mute || !this.syn || !this.V.length) return; try { const u = new SpeechSynthesisUtterance(spoken(text)); u.voice = this.V[hash(from) % this.V.length]; u.pitch = .8 + hash(from) % 5 * .1; u.rate = 1.05; setTimeout(() => this.syn.speak(u), 1300); } catch { } }
+  /** somebody in the same cockpit, over the intercom: at once, on top of everything */
+  crew(from, text, quiet) { this.show({ from, side: 'pa', text }); if (this.mute || quiet || !this.syn || !this.V.length) return; try { const u = new SpeechSynthesisUtterance(spoken(text)); u.voice = this.V[hash(from) % this.V.length]; u.pitch = .75 + hash(from) % 5 * .08; u.rate = 1.12; this.syn.speak(u); } catch { } }
   /** cabin address system: same voices, a chime first, no static */
   pa(text, chime) { this.show({ from: 'Cabin', side: 'pa', text }); chime && chime(); if (this.mute || !this.syn || !this.V.length) return; try { const u = new SpeechSynthesisUtterance(text); u.voice = this.V[2 % this.V.length]; u.pitch = 1.15; u.rate = .98; setTimeout(() => this.syn.speak(u), 1400); } catch { } }
 }
