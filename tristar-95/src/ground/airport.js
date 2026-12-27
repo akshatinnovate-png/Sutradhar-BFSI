@@ -90,8 +90,9 @@ export class Airport {
   /** neighbours on the other gates */
   ramp() {
     const B = new Ink(), o = { small: this.small }; this.fleet = []; const park = (kind, liv, z, gate, nx = 22) => { const a = new Airliner(kind, liv, o); a.g.position.set(nx - a.nose, 0, z); this.g.add(a.g); this.fleet.push(a); if (gate) slimBridge(B, z - 16, gate, [nx - a.nose + a.door, a.sill + 1.05, z - a.K.R - 3.1]); return a; };
-    park('b742', 'ai', -102, 'gate4', 20); park('a310', 'ai', 90, 'gate6'); park('a320', 'ia', -172, 'gate3', 24); park('b744', 'lh', 152, null, 12); if (!this.small) park('b744', 'ba', -246, null, 8); this.add(B);
-    this.events = []; const live = { small: this.small, live: true }; this.traffic = new Traffic(this.g, [[new Airliner('a320', 'ia', live), 'Indian Airlines 164', 'back', 420], [new Airliner('a300', 'ia', live), 'Indian Airlines 187', 'approach', 45], ...(this.small ? [] : [[new Airliner('b744', 'ai', live), 'Air India 112 Heavy', 'approach', 260]])], (e, a, p) => { this.events.push([e, a, p]); if (this.events.length > 40) this.events.shift(); this.onTraffic && this.onTraffic(e, a, p); });
+    park('b742', 'ai', -102, 'gate4', 20); park('a310', 'ai', 90, 'gate6'); park('a320', 'ia', -172, 'gate3', 24); park('b744ge', 'lh', 152, null, 12); if (!this.small) park('b744rb', 'ba', -246, null, 8); this.add(B);
+    this.events = []; const live = { small: this.small, live: true }; const jet = (k, l, c) => [new Airliner(k, l, live), c], P7 = this.small ? [] : [jet('b732', 'sahara', 'Sahara India 702'), jet('b735', 'jet', 'Jet Airways 331'), jet('b734', 'modi', 'ModiLuft 912'), jet('b737', 'sahara', 'Sahara India 708'), jet('b736', 'modi', 'ModiLuft 926'), jet('b738', 'jet', 'Jet Airways 353')]; // the 737 family appears only here, never on a stand
+    this.traffic = new Traffic(this.g, [[...jet('a320', 'ia', 'Indian Airlines 164'), 'back', 420], [...jet('b732', 'ia', 'Alliance Air 7411'), 'approach', 45], [...jet('b733', 'jet', 'Jet Airways 307'), 'approach', 260]], (e, a, p) => { this.events.push([e, a, p]); if (this.events.length > 40) this.events.shift(); this.onTraffic && this.onTraffic(e, a, p); }, P7);
   }
   hills() {
     const r = this.r;
