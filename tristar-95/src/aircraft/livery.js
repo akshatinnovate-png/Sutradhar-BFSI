@@ -1,6 +1,7 @@
 // Paints the airframe: Air India's 1989-style "Palace in the Sky" scheme as worn by V2-LEK / V2-LEJ (positions measured from a photo of V2-LEK at Lisbon).
 import * as T from '../../lib/three.module.min.js';
 import { fus, top, finTE } from './shape.js';
+import { bodyWear, finWear, wingWear, cowlWear } from './weathering.js';
 const RED = '#a60d18', WHITE = '#eceae4';
 export const L = 50.5, YB = 3.15, F0 = 34.4, FW = 16.2, FB = 2.1, FH = 9.9; // atlas bands: body (s 0..50.5, y +-3.15) and fin (s 34.4..50.6, y 2.1..12)
 /** atlas uv: side -1 port, +1 starboard; both sides run so that lettering reads left to right */
@@ -26,9 +27,6 @@ export function airframe(size, an, reg = 'V2-LEK') {
     const X = s => (sg < 0 ? s : L - s) / L * W, Y = y => (YB - y) / (2 * YB) * q + (sg > 0 ? q : 0), ux = W / L, uy = q / (2 * YB), st = (w, col) => { g.lineWidth = w * uy; g.strokeStyle = col; };
     all(x => { x.save(); x.beginPath(); x.rect(0, sg > 0 ? q : 0, W, q); x.clip(); });
     const seg = (G, P) => { G.beginPath(); P.forEach(([s, y], i) => i ? G.lineTo(X(s), Y(y)) : G.moveTo(X(s), Y(y))); };
-    // slight grime: belly tone, vertical streaks below doors and drains
-    { const gr = g.createLinearGradient(0, Y(-1.6), 0, Y(-3.1)); gr.addColorStop(0, 'rgba(96,92,84,0)'); gr.addColorStop(1, 'rgba(96,92,84,.30)'); g.fillStyle = gr; g.fillRect(0, Y(-1.6), W, q); }
-    for (let i = 0; i < 260; i++) { const s = 4 + ((i * 7919) % 4200) / 100, y = -.4 - ((i * 31) % 22) / 10, l = .3 + (i % 7) * .16; g.fillStyle = `rgba(70,64,56,${.018 + (i % 5) * .006})`; g.fillRect(X(s), Y(y), ux * (.02 + (i % 3) * .02), l * uy); g.fillStyle = `rgba(80,74,66,${.02 + (i % 4) * .006})`; g.fillRect(X(s), Y(y), ux * (sg < 0 ? 1 : -1) * (.5 + i % 4 * .5), uy * .03); }
     // skin panels: barrel joints, lap joints and rivet lines
     const lap = [2.2, 1.45, -.72, -1.55, -2.3], bar = [2.35, 4.1, 5.9, 8.1, 10.7, 13.3, 15.9, 18.9, 21.6, 24.3, 27.0, 29.7, 32.4, 35.1, 37.6, 40.2, 42.6, 44.8];
     g.strokeStyle = 'rgba(70,70,72,.26)'; g.lineWidth = Math.max(1, .012 * ux); B.strokeStyle = 'rgba(60,60,60,.8)'; B.lineWidth = Math.max(1 / k2, .016 * ux);
@@ -65,6 +63,7 @@ export function airframe(size, an, reg = 'V2-LEK') {
     for (const P of PA) { const Q = P.map(([s, y]) => [X(s), Y(y)]); g.lineJoin = 'round'; poly(g, Q); g.fillStyle = '#0f1418'; g.fill(); g.strokeStyle = '#26292b'; g.lineWidth = .035 * uy; g.stroke(); O.fillStyle = 'rgb(255,10,0)'; poly(O, Q); O.fill(); B.fillStyle = '#626262'; poly(B, Q); B.fill(); }
     // radome joint, bare metal ring
     for (const G of [g, B]) { G.lineWidth = .02 * uy; G.strokeStyle = G === g ? 'rgba(60,60,60,.6)' : '#404040'; seg(G, [[.92, .2], [.86, -.6], [.80, -1.6]]); G.stroke(); }
+    bodyWear(g, O, X, Y, ux, uy, sg < 0 ? 1 : -1, sg, WINDOWS[sg], DOORS[sg]);
     all(x => x.restore());
   }
   // fin, duct: red flare with concave trailing edge, white rudder stripe, AIR-INDIA climbing the leading edge
@@ -74,6 +73,7 @@ export function airframe(size, an, reg = 'V2-LEK') {
     { const a = Math.atan2(5.9, 6.0), ln = 8.2, bs = 42.62, by = 4.62; g.save(); const h = .80 * uy, n = airWidth(h, 1), wd = ln * uy / n; g.translate(X(sg < 0 ? bs : bs + ln * Math.cos(a)), Y(sg < 0 ? by : by + ln * Math.sin(a))); g.rotate(sg < 0 ? -a : a); airIndia(g, 0, sg < 0 ? -h * .98 : -h * .98, h, RED, { wide: wd, slant: .34 }); g.restore(); }
     for (const G of [g, B]) { G.strokeStyle = G === g ? 'rgba(50,50,52,.45)' : '#404040'; G.lineWidth = (G === g ? .016 : .03) * uy; const ln = P => { G.beginPath(); P.forEach(([s, y], i) => i ? G.lineTo(X(s), Y(y)) : G.moveTo(X(s), Y(y))); G.stroke(); }; ln([[47.05, 3.72], [49.08, 11.45]]); ln([[47.05, 3.72], [48.5, 3.72]]); ln([[47.9, 7.2], [49.2, 7.2]]); ln([[44.6, 7.3], [46.7, 3.2]]); for (const y of [5.2, 6.9, 8.6, 10.3]) ln([[43.6 + (y - 7.2) * .84, y], [47.3 + (y - 5) * .26, y]]); ln([[37.4, 6.1], [37.4, 2.6]]); ln([[40.2, 6.1], [40.2, 2.6]]); ln([[36.1, 6.1], [36.1, 3.2]]); ln([[42.6, 5.9], [42.6, 2.6]]); if (G === g) { G.strokeRect(X(41.6) - .3 * ux, Y(5.0), .6 * ux, .45 * uy); G.strokeRect(X(46.6) - .22 * ux, Y(3.2), .44 * ux, .4 * uy); } }
     g.fillStyle = '#2a2c2e'; g.beginPath(); g.arc(X(48.65), Y(11.15), .045 * uy, 0, 7); g.fill();
+    finWear(g, O, X, Y, ux, uy, sg < 0 ? 1 : -1);
     all(x => x.restore());
   }
   return { map: tex(c, true, an), bump: tex(b, false, an), orm: tex(o, false, an), glow: tex(e, true, 4), canvas: c };
@@ -89,9 +89,9 @@ export function wingTex(size, an, W, chordLE, chordTE) {
     const z0 = 2.6, zs = []; for (let z = 3; z < 25; z += 1.02) zs.push(z); for (const x of [.145, .27, .40, .53, .66, .72]) for (const G of [g, B]) ln(G, [P(x, z0), P(x, 9.5), P(x, 24.9)], (G === g ? 2.2 : 3.4) * k, G === g ? 'rgba(58,62,66,.62)' : '#454545'); zs.forEach((z, i) => { for (const G of [g, B]) ln(G, [P(.145, z), P(.66, z)], (G === g ? 1.3 : 2.4) * k, G === g ? `rgba(60,64,68,${i % 3 ? .2 : .5})` : i % 3 ? '#747474' : '#505050'); });
     if (low) for (let i = 0; i < 19; i++) { const z = 3.7 + i * 1.08, [a, d] = P(.41, z), [a1, d1] = P(.41, z + .5); g.save(); g.translate(a, d); g.rotate(Math.atan2(d1 - d, a1 - a)); for (const G of [g]) { G.strokeStyle = 'rgba(50,54,58,.6)'; G.lineWidth = 2 * k; G.beginPath(); G.ellipse(0, 0, 44 * k, 22 * k, 0, 0, 7); G.stroke(); } g.restore(); }
     else { ln(g, [P(.16, 3.2), P(.16, 24), P(.655, 24), P(.655, 3.2)], 5 * k, 'rgba(24,26,28,.85)'); g.fillStyle = 'rgba(24,26,28,.8)'; g.font = `600 ${20 * k}px Mukta`; for (let i = 0; i < 9; i++) { const [a, d] = P(.69, 4 + i * 2.2), [a1, d1] = P(.69, 4.8 + i * 2.2); g.save(); g.translate(a, d); g.rotate(Math.atan2(d1 - d, a1 - a)); g.fillText('NO STEP', 0, 0); g.restore(); } }
-    for (let i = 0; i < 300; i++) { const z = 2.8 + (i * 7.37) % 21.8, x = .3 + ((i * 13) % 60) / 100, a = P(x, z), d = P(Math.min(1, x + .12 + (i % 5) * .05), z); ln(g, [a, d], (2 + i % 4) * k, `rgba(52,48,42,${.035 + (i % 3) * .015})`); } for (const z of [9.6, 10.0, 10.5]) if (low) ln(g, [P(.5, z), P(1, z)], 60 * k, 'rgba(48,42,36,.10)');
+    wingWear(g, P, low, k);
   }
   return { map: tex(c, true, an), bump: tex(b, false, an), uv: up => p => { const s = 26.95 - p[0], z = Math.abs(p[2]); return [(s - 18) / 22.5, 1 - (Math.min(.999, z / 25.4) + (up ? 0 : 1)) / 2]; } };
 }
 /** nacelle cowling: painted white with latch lines, warning band and maker's badge */
-export function cowlTex(an) { const c = cv(2048, 1024), g = c.getContext('2d'); g.fillStyle = '#e6e4de'; g.fillRect(0, 0, 2048, 1024); g.strokeStyle = 'rgba(60,60,62,.55)'; g.lineWidth = 2; for (const y of [330, 700, 1000]) { g.beginPath(); g.moveTo(0, y); g.lineTo(2048, y); g.stroke(); } for (const x of [512, 40, 984, 1024, 1540]) { g.beginPath(); g.moveTo(x, 330); g.lineTo(x, 1000); g.stroke(); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(80,72,60,${.02 + (i % 4) * .01})`; g.fillRect((i * 331) % 2048, 330 + (i * 61) % 600, 6 + i % 9, 90); } for (const [x, a] of [[512, -Math.PI / 2], [1536, Math.PI / 2]]) { g.save(); g.translate(x, 560); g.rotate(a); g.textAlign = 'center'; g.fillStyle = '#1d2d5c'; g.fillRect(-20, -70, 34, 46); g.fillStyle = '#e6e4de'; g.font = '800 26px Mukta'; g.fillText('R', -5, -48); g.fillText('R', 1, -29); g.fillStyle = '#b5161f'; g.fillRect(-90, 20, 22, 22); g.font = '600 15px Mukta'; g.fillText('DANGER', 170, 0); g.fillText('KEEP CLEAR OF INTAKE', 170, 18); g.strokeStyle = '#46484a'; g.lineWidth = 2; g.strokeRect(40, -110, 80, 70); g.strokeRect(-180, 40, 100, 60); g.fillStyle = '#444'; g.fillRect(-250, 60, 44, 18); g.restore(); } g.fillStyle = 'rgba(181,22,31,.85)'; g.fillRect(0, 716, 2048, 5); return tex(c, true, an); }
+export function cowlTex(an) { const c = cv(2048, 1024), g = c.getContext('2d'); g.fillStyle = '#e6e4de'; g.fillRect(0, 0, 2048, 1024); g.strokeStyle = 'rgba(60,60,62,.55)'; g.lineWidth = 2; for (const y of [330, 700, 1000]) { g.beginPath(); g.moveTo(0, y); g.lineTo(2048, y); g.stroke(); } for (const x of [512, 40, 984, 1024, 1540]) { g.beginPath(); g.moveTo(x, 330); g.lineTo(x, 1000); g.stroke(); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(80,72,60,${.02 + (i % 4) * .01})`; g.fillRect((i * 331) % 2048, 330 + (i * 61) % 600, 6 + i % 9, 90); } for (const [x, a] of [[512, -Math.PI / 2], [1536, Math.PI / 2]]) { g.save(); g.translate(x, 560); g.rotate(a); g.textAlign = 'center'; g.fillStyle = '#1d2d5c'; g.fillRect(-20, -70, 34, 46); g.fillStyle = '#e6e4de'; g.font = '800 26px Mukta'; g.fillText('R', -5, -48); g.fillText('R', 1, -29); g.fillStyle = '#b5161f'; g.fillRect(-90, 20, 22, 22); g.font = '600 15px Mukta'; g.fillText('DANGER', 170, 0); g.fillText('KEEP CLEAR OF INTAKE', 170, 18); g.strokeStyle = '#46484a'; g.lineWidth = 2; g.strokeRect(40, -110, 80, 70); g.strokeRect(-180, 40, 100, 60); g.fillStyle = '#444'; g.fillRect(-250, 60, 44, 18); g.restore(); } g.fillStyle = 'rgba(181,22,31,.85)'; g.fillRect(0, 716, 2048, 5); cowlWear(g); return tex(c, true, an); }
