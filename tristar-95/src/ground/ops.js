@@ -53,7 +53,7 @@ export class GroundOps {
   *until(f) { while (!f()) yield; }
   job(g) { this.jobs.push(g); }
   hand(name, opt, x, z, y, yaw) { const h = new Hand(this, name, opt, x, z, y, yaw); this.hands.push(h); return h; }
-  async start(name) { if (!this.people) { this.loading = this.loading || People.load(this.base); this.people = await this.loading; } if (this.crew[name] || !this.mode || !this.door(name).target) return; const cr = this.crew[name] = { busy: 1, name }; if (!this.props) { this.props = clutter((s, z) => [X(s), z]); this.g.add(this.props); } this.job(name === 'bulk' ? this.bulk(cr) : this.lower(cr, name)); }
+  async start(name) { if (!this.people) { this.loading = this.loading || People.load(this.base); const l = await this.loading; await l.detail(this.base); this.people = this.people || l; } if (this.crew[name] || !this.mode || !this.door(name).target) return; const cr = this.crew[name] = { busy: 1, name }; if (!this.props) { this.props = clutter((s, z) => [X(s), z]); this.g.add(this.props); } this.job(name === 'bulk' ? this.bulk(cr) : this.lower(cr, name)); }
   leave(name) { const cr = this.crew[name]; if (cr && cr.go) this.job(cr.go()); delete this.crew[name]; }
   update(dt) { this.dt = Math.min(dt, .5); this.g.position.y = -this.h; if (this.active || this.jobs.length) { const J = this.jobs; this.jobs = []; const live = J.filter(j => !j.next().done); this.jobs = live.concat(this.jobs); /* routines may start others while they run */ for (const h of this.hands) h.update(this.dt); } this.holds.update(dt); }
   // ------------------------------------------------ vehicles
