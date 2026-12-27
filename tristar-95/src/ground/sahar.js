@@ -43,7 +43,7 @@ const LIGHT = `
 export const LU = { uLm: { value: new T.Vector3(0, .25, 0) } };
 /** outdoor material of the whole forecourt; `opt` adds to the standard material */
 export function foreMat(opt = {}, id = 21) { return kitMake({ map: signs().tex, ...opt }, id, WEAR, s => { Object.assign(s.uniforms, LU); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLm;').replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + LIGHT); }); }
-const PL = '#d9ccab', PL2 = '#c6b999', CONC = '#a59c88', NAVY = '#182c5c', TERRA = '#8b3b27', AS = '#404040', PAVE = '#a89d88', KY = '#c99b1d', KB = '#1b1a18', WHT = '#dcd7c6';
+const PL = '#d9ccab', PL2 = '#c6b999', CONC = '#a59c88', NAVY = '#182c5c', TERRA = '#8b3b27', AS = '#575451', PAVE = '#a89d88', KY = '#c99b1d', KB = '#1b1a18', WHT = '#dcd7c6';
 export class Sahar {
   constructor({ lamps, small = false } = {}) {
     this.g = new T.Group(); this.small = small; this.solids = []; this.hash = new Map(); this.B = new Ink(); this.W = new Ink(); this.L = new Ink(); this.E = new Ink(); this.G = new Ink(); this.lamps = lamps;
@@ -95,7 +95,7 @@ export class Sahar {
       oc(.52, y, .52, y + .16, '#5f574a'); for (let k = 0; k < 4; k++) oc(.44, y + .16 + k * .22, .44, y + .38 + k * .22, k % 2 ? KB : KY, .7); oc(.43, y + 1.04, .43, c - .75, PL); oc(.43, c - .75, .86, c - .22, PL); this.stop(1, p[0], p[2], .46); }
     B.pen(NAVY, .42, .1, .55); sweep(B, [[7.25, c - .10], [7.42, c - .10], [7.42, c + 1.75], [7.25, c + 1.75], [7.25, c - .10]], -FA, FA, 72); B.pen('#e9e4d2', .5, 0, .6); for (const yy of [c - .10, c + 1.72]) arc(B, 7.24, 7.46, yy, yy + .06, -FA, FA, 72); for (let i = -36; i <= 36; i++) on(B, 0, i * FA / 36, 0, () => B.pen('#101f45', .5, .1, .4).box([7.421, c + .84, 0], [.004, .84, .012]));
     const sg = (n, f, W2, h) => tagOn(L, n, (u, v) => P(7.465, f - u / (RR - 7.4), c + .84 + v), W2, h); sg('sahar1', .061, 14, 1.2); sg('sahar2', -.061, 14, 1.2); sg('sahar1', .44, 14, 1.2); sg('sahar1', -.44, 14, 1.2); sg('t2', .205, 4.8, 1.17); sg('depU', -.225, 9.0, 1.12); sg('t2', -.56, 4.8, 1.17); sg('depU', .56, 9.0, 1.12); sg('ai_roof', .30, 7.6, 1.14); sg('ai_roof', -.33, 7.6, 1.14);
-    { const nW = this.small ? 340 : 760, f0 = -FA, f1 = FA; const q = (i, d) => { const t = i / nW, a = mix(f0, f1, t), k = d ? 1 : 0; return P(k ? 9.7 : 7.42, a, (k ? c - .42 : c + .06) + .045 * S(i * Math.PI / 2 + .4)); }; for (let i = 0; i < nW; i++) { const a = q(i, 0), e = q(i + 1, 0), h = q(i, 1), k = q(i + 1, 1); B.pen('#5a6a78', .55, .2, .8).quad(k, h, a, e); B.pen('#7d8a8f', .6, .1, .8).quad(h, k, e, a); } B.pen('#6c6f70', .45, .7, .8); for (let i = -36; i <= 36; i += 1) on(B, 0, i * FA / 36, 0, () => B.rod([7.42, c - .02, 0], [9.6, c - .47, 0], .018, .018, 5)); }
+    { const nW = this.small ? 1000 : 2400, f0 = -FA, f1 = FA; const q = (i, d) => { const t = i / nW, a = mix(f0, f1, t), k = d ? 1 : 0; return P(k ? 8.9 : 7.40, a, (k ? c - .34 : c - .13) + .024 * S(i * Math.PI / 2 + .4)); }; for (let i = 0; i < nW; i++) { const a = q(i, 0), e = q(i + 1, 0), h = q(i, 1), k = q(i + 1, 1); B.pen('#5a6a78', .55, .2, .8).quad(k, h, a, e); B.pen('#7d8a8f', .6, .1, .8).quad(h, k, e, a); } B.pen('#6c6f70', .45, .7, .8); for (let i = -36; i <= 36; i += 1) on(B, 0, i * FA / 36, 0, () => B.rod([7.40, c - .19, 0], [8.86, c - .40, 0], .018, .018, 5)); }
   }
   /** the mass above and behind: second-floor window band, latticed parapet band, roof, end walls, plant */
   block() {
