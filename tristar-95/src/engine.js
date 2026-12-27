@@ -1,0 +1,63 @@
+// Wires renderer, atmosphere, clouds, terrain and post into one camera-relative world.
+import * as T from '../lib/three.module.min.js';
+import { Atmosphere } from './fx/atmosphere.js';
+import { Clouds } from './fx/clouds.js';
+import { Pipeline } from './fx/post.js';
+import { Terrain } from './world/terrain.js';
+import { ecef, enu, D2R, clamp, lerp, smooth, R } from './geo.js';
+export const WEATHER = {
+  clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, turb: .1 },
+  fair: { cover: .34, base: 1300, top: 4200, density: 1, cirrus: .4, haze: 2.4, fog: 0, wind: 6, turb: .25 },
+  monsoon: { cover: .66, base: 850, top: 9500, density: 1.35, cirrus: .8, haze: 3.4, fog: .12, wind: 13, turb: .8, rain: 1 },
+  overcast: { cover: .93, base: 900, top: 3000, density: 1.1, cirrus: .5, haze: 3, fog: .1, wind: 8, turb: .3 },
+  winterfog: { cover: .06, base: 1800, top: 3200, density: .7, cirrus: .3, haze: 5, fog: 1, wind: 1, turb: .03 },
+  dust: { cover: .1, base: 2600, top: 4800, density: .7, cirrus: .25, haze: 8, fog: .15, wind: 14, turb: .5 }
+};
+export const QUALITY = {
+  low: { px: .7, samples: 0, clouds: .33, steps: 40, detail: 1.35, ssr: 0, rays: 0, shadow: 1024, scatter: .35 },
+  medium: { px: .85, samples: 0, clouds: .4, steps: 56, detail: 1.75, ssr: 1, rays: 1, shadow: 2048, scatter: .7 },
+  high: { px: 1, samples: 4, clouds: .5, steps: 76, detail: 2.2, ssr: 1, rays: 1, shadow: 2048, scatter: 1 },
+  ultra: { px: 1.5, samples: 4, clouds: .6, steps: 110, detail: 2.8, ssr: 1, rays: 1, shadow: 4096, scatter: 1.4 }
+};
+export class Engine {
+  constructor(canvas, airports, opt = {}) {
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: !opt.noRev, stencil: false }); r.autoClear = false; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;
+    this.scene = new T.Scene(); this.fx = new T.Scene(); this.fx.matrixWorldAutoUpdate = true; this.cam = new T.PerspectiveCamera(55, 1, 1, 1.2e6); this.scene.add(this.cam);
+    this.atm = new Atmosphere(r); this.clouds = new Clouds(r, this.atm); this.pipe = new Pipeline(r, this.atm, this.clouds);
+    this.shared = { ...this.atm.u, ...this.clouds.su, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uShMap: { value: null }, uShMat: { value: new T.Matrix4() }, uShOn: { value: 0 } };
+    this.terrain = new Terrain(r, this.scene, this.shared, airports, opt);
+    this.sun = new T.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; const c = this.sun.shadow; c.mapSize.set(2048, 2048); c.camera.left = c.camera.bottom = -48; c.camera.right = c.camera.top = 48; c.camera.near = 1; c.camera.far = 400; c.bias = -.0004; c.normalBias = .06; this.scene.add(this.sun, this.sun.target);
+    this.hemi = new T.HemisphereLight(0xffffff, 0x888888, 1); this.scene.add(this.hemi);
+    this.camE = ecef(20, 73, 1000); this.look = { q: new T.Quaternion() }; this.wx = { ...WEATHER.fair }; this.wxT = { ...WEATHER.fair }; this.time = 0; this.date = Date.UTC(1995, 10, 26, 6, 30); this.sunDir = new T.Vector3(); this.up = new T.Vector3(); this.exposure = 1; this.tint = 1; this.ana = 1; this.grain = 1; this.anchor = null; this.sunScreen = new T.Vector4();
+    this.env(); this.setQuality(opt.quality || 'high');
+  }
+  setQuality(q) { this.q = typeof q === 'string' ? { ...QUALITY[q], name: q } : q; this.pipe.samples = this.q.samples; this.clouds.scale = this.q.clouds; this.clouds.u.uSteps.value = this.q.steps; this.clouds.u.uRays.value = this.q.rays; this.pipe.u.uSSR.value = this.q.ssr; this.terrain.detail = this.q.detail; this.pipe.uFin.uFxaa.value = 1; if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } this.sun.shadow.mapSize.set(this.q.shadow, this.q.shadow); this.resize(); }
+  resize() { const c = this.r.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight, p = Math.min(this.q.px * Math.min(devicePixelRatio || 1, 1.5), 2); this.r.setPixelRatio(1); const W = Math.max(64, Math.round(w * p)), H = Math.max(64, Math.round(h * p)); this.r.setSize(W, H, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.pipe.resize(W, H); this.W = W; this.H = H; }
+  env() { // tiny analytic sky dome used to prefilter the aircraft's image-based lighting
+    this.pm = new T.PMREMGenerator(this.r); this.envU = { ...this.atm.u, uGnd: { value: new T.Color(.1, .1, .08) }, uSunC: this.shared.uSunC, uCloudy: { value: 0 } };
+    const m = new T.RawShaderMaterial({ glslVersion: T.GLSL3, side: T.BackSide, depthWrite: false, uniforms: this.envU, vertexShader: 'in vec3 position; uniform mat4 modelViewMatrix,projectionMatrix; out vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; precision highp sampler2D;' + SKYGLSL() + 'in vec3 d; out vec4 o; uniform vec3 uGnd,uSunC; uniform float uCloudy; void main(){ vec3 n=normalize(d); float m=dot(n,uUp); vec3 s=skyLight(normalize(n+uUp*max(0.,.01-m))); vec3 g=mix(uGnd,s,.25*exp(m*6.)); vec3 c=mix(g,s,smoothstep(-.03,.02,m)); c+=uSunC*exp((dot(n,uSunDir)-1.)*420.)*1.4; o=vec4(min(c,vec3(60.)),1.); }' });
+    this.envScene = new T.Scene(); this.envScene.add(new T.Mesh(new T.SphereGeometry(5, 32, 24), m)); this.envT = 0; this.envRT = null;
+  }
+  sunFrom(ms) { // low-precision solar ephemeris -> ECEF direction
+    const d = ms / 86400000 + 2440587.5 - 2451545, g = (357.529 + .98560028 * d) * D2R, L = 280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g), e = 23.439 * D2R, l = L * D2R; const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l)), gm = (280.46061837 + 360.98564736629 * d) * D2R, o = ra - gm; this.sunDir.set(Math.cos(dec) * Math.cos(o), Math.cos(dec) * Math.sin(o), Math.sin(dec)); return this.sunDir;
+  }
+  setWeather(k) { this.wxT = { ...WEATHER[k] }; this.wxName = k; }
+  update(dt) {
+    this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5); for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, t[i], k);
+    const r = Math.hypot(...this.camE), alt = r - R; this.alt = alt; this.up.set(this.camE[0] / r, this.camE[1] / r, this.camE[2] / r); this.sunFrom(this.date); const mu = this.sunDir.dot(this.up); this.mu = mu;
+    this.clouds.setCamera(this.camE, this.up, alt, w, dt); this.atm.update(dt, alt, this.up, this.sunDir, w.haze);
+    const night = smooth(.02, -.12, mu); this.night = night; const amb = this.atm.ambient, s = this.shared; const moon = night * .0022; s.uAmb.value.setRGB(amb.r + moon * .7, amb.g + moon * .85, amb.b + moon * 1.2); s.uSunC.value.copy(this.atm.sunCol); s.uTime.value = this.time; s.uNight.value = smooth(.06, -.06, mu); s.uWind.value = clamp(.45 + w.wind / 12, .4, 1.7);
+    for (const u of [this.pipe.u, this.clouds.u]) { u.uAmb.value.copy(s.uAmb.value); u.uSunC.value.copy(s.uSunC.value); } this.pipe.u.uStars.value = night; this.pipe.u.uMoonI.value = night; this.clouds.u.uGndGlow.value.setRGB(.004 * night, .0025 * night, .001 * night);
+    const lum = (s.uAmb.value.r + s.uAmb.value.g + s.uAmb.value.b) / 3 + (s.uSunC.value.r + s.uSunC.value.g * 2) / 3 * .045; const ex = clamp(1.15 / Math.pow(lum + .0025, .80), .5, 30); this.exposure += (ex * (this.ev || 1) - this.exposure) * (this.time < 2 ? 1 : 1 - Math.exp(-dt * 1.5));
+    this.sun.color.copy(s.uSunC.value); this.sun.intensity = 1; const g = this.envU.uGnd.value; g.setRGB(.09 * (s.uSunC.value.r * Math.max(0, mu) / Math.PI + s.uAmb.value.r), .085 * (s.uSunC.value.g * Math.max(0, mu) / Math.PI + s.uAmb.value.g), .07 * (s.uSunC.value.b * Math.max(0, mu) / Math.PI + s.uAmb.value.b)); this.hemi.intensity = 0;
+    if ((this.envT -= dt) <= 0) { this.envT = 3; const n = this.pm.fromScene(this.envScene, 0, .1, 20); if (this.envRT) this.envRT.dispose(); this.envRT = n; this.scene.environment = n.texture; this.envTex = n.texture; }
+  }
+  /** cam pose already set: this.camE (double ECEF) and this.cam.quaternion; anchor = camera-relative shadow centre */
+  draw(cockpit, ccam) {
+    const c = this.cam; c.position.set(0, 0, 0); c.updateMatrixWorld(true); this.r.info.reset(); this.terrain.update(this.camE, this.alt);
+    if (this.anchor) { this.sun.target.position.copy(this.anchor); this.sun.position.copy(this.anchor).addScaledVector(this.sunDir, 200); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld(); this.sun.visible = this.mu > -.06; const m = this.sun.shadow.map; this.shared.uShOn.value = m && this.sun.visible ? 1 : 0; if (m) { this.shared.uShMap.value = m.texture; this.sun.shadow.updateMatrices(this.sun); this.shared.uShMat.value.copy(this.sun.shadow.matrix); } } else this.shared.uShOn.value = 0;
+    const p = this.sunDir.clone().multiplyScalar(1000).project(c); const fw = new T.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sunDir), vis = fw > .1 && Math.abs(p.x) < 1.25 && Math.abs(p.y) < 1.25 ? 1 : 0; const hz = -Math.sqrt(2 * Math.max(this.alt, 1) / R); let tgt = vis * smooth(hz - .012, hz + .02, this.mu) * (this.sunOcc ? 0 : 1) * (1 - .8 * smooth(.3, .9, this.wx.cover) * (this.alt < this.wx.base ? 1 : 0)); this.sunScreen.set(p.x * .5 + .5, p.y * .5 + .5, lerp(this.sunScreen.z, tgt, .15), 0);
+    this.pipe.render(this.scene, c, this.camE, this.fx, cockpit, ccam, { exposure: this.exposure, tint: this.tint, ana: this.ana, grain: this.grain, time: this.time, sunScreen: this.sunScreen, g: this.g });
+  }
+}
+import { SKY } from './fx/atmosphere.js'; const SKYGLSL = () => SKY;
