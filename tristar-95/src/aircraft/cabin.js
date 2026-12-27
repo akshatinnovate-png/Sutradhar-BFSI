@@ -51,7 +51,7 @@ const lab = (L, bg, fg, bd = true) => (g, w, h) => { g.fillStyle = bg; g.fillRec
 // ---------------------------------------------------------------- cabin
 const D2 = T.DoubleSide;
 export class Cabin {
-  constructor({ res = 1, map = new URL('../../data/map.json', import.meta.url), probes = new URL('../../data/cabin.bin', import.meta.url) } = {}) {
+  constructor({ res = 1, map = new URL('../../data/map.json', import.meta.url), probes = new URL('../../data/cabin.pack.json', import.meta.url) } = {}) {
     const s = this.scene = new T.Scene(); this.res = res; this.cam = new T.PerspectiveCamera(66, 1, .04, 45); s.add(this.cam); this.g = new T.Group(); s.add(this.g); this.B = {}; this.hot = []; this.allPans = []; this.pr = new Probes(probes, CABIN); this.r = rng(1995); this.at = new Atlas(2048); this.li = new Atlas(1024); this.mover = new Movers(640); this.mv = null; this.main = this.B; this.use = []; this.dyn = []; this.lavs = []; this.binCells = [];
     const st = o => new T.MeshStandardMaterial(o), ph = o => new T.MeshPhysicalMaterial(o), D = T.DoubleSide; const [sc, sg] = this.scr = cv(768, 512); this.st = tex(sc);
     const cloth = clothBump(), cl2 = (rx, ry, k = 1.6) => { const t = cloth.clone(); t.repeat.set(rx, ry); t.needsUpdate = true; return { bumpMap: t, bumpScale: k }; };

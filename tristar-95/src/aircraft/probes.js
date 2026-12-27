@@ -1,5 +1,6 @@
 // Interior light. A coarse 3-D grid of probes stores how much daylight reaches every point through the actual window openings, how much
 // arrives second-hand off the lining, and how boxed-in the point is; the result is shipped as data and read by every flight-deck material.
+import { unpack } from '../pack.js';
 import * as T from '../../lib/three.module.min.js';
 /** grid descriptions: probe counts, origin, extent, floor height, voxel size, lamp gain */
 export const DECK = { DIM: [52, 40, 60], ORG: [-2.32, -1.32, -2.25], EXT: [3.95, 2.92, 4.5], floor: -1.26, c: .024, aft: -2.215 };
@@ -10,7 +11,7 @@ export class Probes {
     this.G = G; const { DIM } = G, N = this.N = DIM[0] * DIM[1] * DIM[2];
     const a = new Uint8Array(N * 4), b = new Uint8Array(N * 4); for (let i = 0; i < N; i++) { a.set([128, 140, 128, 60], i * 4); b.set([255, 90, 0, 0], i * 4); }
     this.u = { pA: { value: tx(a, DIM) }, pB: { value: tx(b, DIM) }, pLamp: { value: new T.Color(0, 0, 0) }, pSky: { value: new T.Color(1, 1, 1) }, pGnd: { value: new T.Color(.5, .5, .5) }, pBnc: { value: new T.Color(.6, .6, .6) }, pMin: { value: new T.Color(0, 0, 0) } };
-    if (url) this.ready = fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && b.byteLength === N * 8 && this.set(new Uint8Array(b))).catch(() => { });
+    if (url) this.ready = unpack(url).then(b => b && b.byteLength === N * 8 && this.set(new Uint8Array(b))).catch(() => { });
   }
   set(d) { const N = this.N, DIM = this.G.DIM; this.u.pA.value.dispose(); this.u.pB.value.dispose(); this.u.pA.value = tx(d.slice(0, N * 4), DIM); this.u.pB.value = tx(d.slice(N * 4), DIM); }
   /** adds probe lighting and hand-, boot- and dust-wear to a standard material. wear: 0 none .. 1 heavy */

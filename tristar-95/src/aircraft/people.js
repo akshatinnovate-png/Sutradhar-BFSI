@@ -1,5 +1,6 @@
 // People: skinned characters with real faces, hair and period dress, posed procedurally (inverse kinematics, no canned animation).
 // Person axes match the airframe: X forward, Y up, Z to the person's right; origin on the floor between the feet.
+import { unpack } from '../pack.js';
 import * as T from '../../lib/three.module.min.js';
 import { patch } from '../world/props.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V(0, 0, 1);
@@ -24,7 +25,7 @@ float np(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 vec3 bmp(vec3 N,vec3 P,float h){vec3 dx=dFdx(P),dy=dFdy(P),r1=cross(dy,N),r2=cross(N,dx);float d=dot(dx,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*N-g);}`;
 export class People { // shared asset library
   static async load(base = 'data/') {
-    const L = new People(), [m, b, t] = await Promise.all([fetch(base + 'people.json').then(r => r.json()), fetch(base + 'people.bin').then(r => r.arrayBuffer()), new T.TextureLoader().loadAsync(base + 'people_a.png')]); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; L.m = m; L.b = b; L.mask = t; L.P = Object.fromEntries(m.people.map(p => [p.name, p])); L.B = Object.fromEntries(m.bones.map((n, i) => [n, i])); return L;
+    const L = new People(), [m, b, t] = await Promise.all([fetch(base + 'people.json').then(r => r.json()), unpack(base + 'people.pack.json'), new T.TextureLoader().loadAsync(base + 'people_a.png')]); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; L.m = m; L.b = b; L.mask = t; L.P = Object.fromEntries(m.people.map(p => [p.name, p])); L.B = Object.fromEntries(m.bones.map((n, i) => [n, i])); return L;
   }
   raw(e) { const b = this.b, n = e.n, q = new Int16Array(b, e.p, n * 3), pos = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = q[i] / 8000; return { n, pos, nor: new Int8Array(b, e.nr, n * 4), uv: new Float32Array(b, e.uv, n * 2), si: new Uint8Array(b, e.si, n * 4), sw: new Uint8Array(b, e.sw, n * 4), a: new Uint8Array(b, e.a, n * 4), x: new Uint16Array(b, e.x, e.i) }; }
   geo(e) { const r = this.raw(e), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(r.nor, 4, true)); g.setAttribute('uv', new T.BufferAttribute(r.uv, 2)); g.setAttribute('skinIndex', new T.BufferAttribute(r.si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(r.sw, 4, true)); g.setAttribute('aX', new T.BufferAttribute(r.a, 4)); g.setIndex(new T.BufferAttribute(r.x, 1)); return g; }
