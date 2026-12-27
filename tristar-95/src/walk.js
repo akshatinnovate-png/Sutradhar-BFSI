@@ -1,7 +1,7 @@
 // Where feet can go out of doors: everything flat is ground, everything between knee and shoulder is in the way. City blocks are boxes in a hash;
 // the airport, the parked aircraft and the landmarks are traced once from their own triangles into half-metre cells.
 import * as T from '../lib/three.module.min.js';
-import { plan } from './ground/plan.js';
+import { plan, cutAt } from './ground/plan.js';
 const C = .5, OFF = 20000, W = 40000, LO = .35, HI = 1.75, nap = () => new Promise(r => setTimeout(r, 0)), key = (i, j) => (i + OFF) * W + j + OFF;
 export class Ground {
   constructor() { this.tiles = new Map(); this.box = new Map(); this.pl = plan(); this.own = null; }
@@ -16,7 +16,7 @@ export class Ground {
   mark(i, j) { if (i > 8640 || i < -8640 || j > 8640 || j < -8040) return; const k = key(i >> 7, j >> 7); let t = this.tiles.get(k); if (!t) this.tiles.set(k, t = new Uint32Array(512)); const b = (i & 127) * 128 + (j & 127); t[b >> 5] |= 1 << (b & 31); }
   hit(x, z) { const ci = Math.floor(x / C), cj = Math.floor(z / C), t = this.tiles.get(key(ci >> 7, cj >> 7)); if (t) { const b = (ci & 127) * 128 + (cj & 127); if (t[b >> 5] >>> (b & 31) & 1) return true; } const L = this.box.get(key(Math.floor(x / 40), Math.floor(z / 40))); if (L) for (const b of L) { const dx = x - b[0], dz = z - b[1], u = b[4] * dx - b[5] * dz, w = b[5] * dx + b[4] * dz; if (Math.abs(u) < b[2] + .25 && Math.abs(w) < b[3] + .25) return true; } return false; }
   /** can somebody stand at (x, z) */
-  ok(x, z) { if (Math.abs(x) > 4300 || z > 4300 || z < -4000 || (this.pl.at(x, z) & 4 && !(this.pl.at(x, z) & 3))) return false; if (this.own) for (const o of this.own) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < o[2] ** 2) return false; return !this.hit(x, z); }
+  ok(x, z) { if (Math.abs(x) > 4300 || z > 4300 || z < -4000 || (this.pl.at(x, z) & 4 && !(this.pl.at(x, z) & 3)) || cutAt(x, z, .3)) return false; if (this.own) for (const o of this.own) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < o[2] ** 2) return false; return !this.hit(x, z); }
   /** nearest free spot, searched in widening rings */
   near(x, z, R = 60) { if (this.ok(x, z)) return [x, z]; for (let r = .7; r < R; r += .7) for (let i = 0, n = Math.ceil(r * 5); i < n; i++) { const a = i / n * 6.2832, p = x + Math.cos(a) * r, q = z + Math.sin(a) * r; if (this.ok(p, q) && this.ok(p + .6, q) && this.ok(p - .6, q) && this.ok(p, q + .6) && this.ok(p, q - .6)) return [p, q]; } return null; }
 }

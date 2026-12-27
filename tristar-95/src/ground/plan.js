@@ -2,6 +2,7 @@
 // two suburban railway lines, and a painted mask that says what every patch of ground is, read both by the city builder and by the ground shader.
 import * as T from '../../lib/three.module.min.js';
 import { patch } from '../world/props.js';
+import { X, local, world, strip } from './strip.js';
 export const RWY = -245, HALF = 1650, HALFMAP = 4600, N = 2048;
 const S = Math.sin, E = Math.exp;
 /** z of the shoreline at x: sea to the west (-Z), with a bay where the creek comes out */
@@ -12,7 +13,7 @@ export class Path {
     const c = new T.CatmullRomCurve3(P.map(p => new T.Vector3(p[0], p[2] || 0, p[1])), closed, 'centripetal'), L = c.getLength(), n = Math.max(2, Math.round(L / d)); this.p = c.getSpacedPoints(n).map(v => [v.x, v.z, v.y]); this.len = L; this.d = L / n; this.w = w; this.lanes = lanes; this.kind = kind; this.n = n;
   }
   /** x, z, y, dx, dz at distance s with sideways offset o (to the right) */
-  at(s, o = 0, out = []) { const u = Math.min(this.n - 1e-4, Math.max(0, s / this.d)), i = u | 0, f = u - i, a = this.p[i], b = this.p[i + 1]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; out[0] = a[0] + (b[0] - a[0]) * f - dz * o; out[1] = a[1] + (b[1] - a[1]) * f + dx * o; out[2] = a[2] + (b[2] - a[2]) * f; out[3] = dx; out[4] = dz; return out; }
+  at(s, o = 0, out = []) { const u = Math.min(this.n - 1e-4, Math.max(0, s / this.d)), i = u | 0, f = u - i, a = this.p[i], b = this.p[i + 1]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; out[0] = a[0] + (b[0] - a[0]) * f - dz * o; out[1] = a[1] + (b[1] - a[1]) * f + dx * o; out[2] = a[2] + (b[2] - a[2]) * f; out[3] = dx; out[4] = dz; out[5] = (b[2] - a[2]) / this.d; return out; }
 }
 const line = (a, b, f, k = 24) => Array.from({ length: k + 1 }, (_, i) => f(a + (b - a) * i / k));
 const OVER = [-590, -1960]; // where the highway flies over the airport road
@@ -33,13 +34,21 @@ export const ROADS = {
 // loops and slip roads of the interchange, all at grade
 { const [cx, cz] = OVER; let k = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const R = 44, x0 = cx + a * (R + 26), z0 = cz + b * (R + 22); ROADS['loop' + k] = new Path(Array.from({ length: 20 }, (_, i) => { const t = i / 20 * 6.2832; return [x0 + Math.cos(t) * R, z0 + S(t) * R]; }), { w: 8, lanes: 1, kind: 3, closed: true, d: 5 }); ROADS['slip' + k++] = new Path([[cx + a * 200, cz + b * 16], [cx + a * 135, cz + b * 40], [cx + a * 92, cz + b * 92], [cx + a * 40, cz + b * 135], [cx + a * 14, cz + b * 200]], { w: 8, lanes: 1, kind: 3, d: 6 }); } }
 export const RAIL = { west: new Path(line(-4400, 4400, x => [x, -2640 + 70 * S(x / 1500), 0], 80), { w: 24, kind: 9, d: 8 }), harbour: new Path(line(-2560, 4400, z => [-905 + 60 * S(z / 1400), z, 0], 80), { w: 14, kind: 8, d: 8 }) };
-export const RIVER = new Path([[-1760, -2760], [-1560, -2280], [-1610, -1750], [-1360, -1120], [-1500, -300], [-1260, 520], [-1420, 1400], [-1130, 2300], [-1320, 3400], [-1220, 4500]], { d: 14, w: 74 });
-export const PLACES = { stadium: [-1130, -520], temple: [-742, 236], mosque: [-1010, 1010], clock: [-1980, -1260], maidan: [-1160, -120, 190, 150], oval: [560, -760, 170, 120], shivaji: [-760, -2230, 200, 120], church: [640, 420], maidan2: [-330, -3040, 190, 150], apollo: [462, -3148, 60, 26], dairy: [420, 1500, 260, 170] };
+export const RIVER = new Path([[-1760, -2760], [-1560, -2280], [-1610, -1750], [-1360, -1120], [-1500, -300], [-1450, 560], [-1420, 1400], [-1130, 2300], [-1320, 3400], [-1220, 4500]], { d: 14, w: 74 });
+export const PLACES = { stadium: [-1130, -520], temple: [-742, 340], mosque: [-1010, 1010], clock: [-1980, -1260], maidan: [-1160, -120, 190, 150], oval: [560, -760, 170, 120], shivaji: [-760, -2230, 200, 120], church: [640, 420], maidan2: [-330, -3040, 190, 150], apollo: [462, -3148, 60, 26], dairy: [420, 1500, 260, 170] };
 /** airfield fence, clockwise */
-export const FENCE = [[-468, -1790], [-468, 1790], [-20, 1790], [-20, 470], [150, 470], [150, -520], [-20, -520], [-20, -1790]];
-export const airside = (x, z, m = 0) => (x > -468 - m && x < -20 + m && Math.abs(z) < 1790 + m) || (x > -30 - m && x < 215 + m && z > -520 - m && z < 470 + m);
-const ALSW = 34; export const lightLane = (x, z) => Math.abs(x - RWY) < ALSW && Math.abs(z) < 2620; // approach lights need a clear lane
+const EDGE = (x, d) => { const s = (x - X.x - X.n[0] * d) / X.u[0]; return world(s, d); }, B4 = X.half; // the strip of 14-32 sticks out of the old rectangle at both corners
+export const FENCE = [[-468, -1790], EDGE(-468, -B4), world(X.b + X.over, -B4), world(X.b + X.over, B4), EDGE(-468, B4), [-468, 1790], [-20, 1790], [-20, 470], [150, 470], [150, -520], [-20, -520], EDGE(-20, B4), world(X.a - X.over, B4), world(X.a - X.over, -B4), EDGE(-20, -B4), [-20, -1790]];
+export const airside = (x, z, m = 0) => (x > -468 - m && x < -20 + m && Math.abs(z) < 1790 + m) || (x > -30 - m && x < 215 + m && z > -520 - m && z < 470 + m) || strip(x, z, m);
+const ALSW = 34; export const lightLane = (x, z) => { if (Math.abs(x - RWY) < ALSW && Math.abs(z) < 2620) return true; const [s, d] = local(x, z); return Math.abs(d) < ALSW && s > X.a - 970 && s < X.b + 490; }; // approach lights need a clear lane
 const ribbonPath = (g, p, w) => { g.lineWidth = w; g.beginPath(); p.p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); };
+/** how high anything may stand under the approaches to the four runway ends */
+export function limit(x, z) { let h = 1e9; const f = (d, l) => { if (d > 0 && d < 3600 && l < 75 + d * .15) h = Math.min(h, Math.max(5, (d - 60) * .028)); }; f(Math.abs(z) - HALF, Math.abs(x - RWY)); const [s, d] = local(x, z); f(X.a - s, Math.abs(d)); f(s - X.b, Math.abs(d)); return h; }
+// ---- the airport road, the north road and the harbour line go under the strip of 14-32
+export const TUNNELS = [['airport', ROADS.airport, 6.4, 120], ['north', ROADS.north, 6.4, 120], ['harbour', RAIL.harbour, 6.9, 150]].map(([name, p, deep, ramp]) => { let s0 = 1e9, s1 = -1; const o = []; for (let s = 0; s < p.len; s += 2) { p.at(s, 0, o); const [a, d] = local(o[0], o[1]); if (Math.abs(d) < X.half + 2 + p.w * .4 && a > X.a - 400 && a < X.b + 300) { s0 = Math.min(s0, s); s1 = Math.max(s1, s); } } const T1 = { name, p, deep, ramp, s0, s1, w: p.w / 2 + .3, y: s => { const e = s < s0 ? s0 - s : s > s1 ? s - s1 : 0; return e >= ramp ? 0 : -deep * (.5 + .5 * Math.cos(e / ramp * Math.PI)); } }; p.p.forEach((q, i) => { q[2] += T1.y(i * p.d); }); p.dip = T1; return T1; });
+/** open cuttings: centre line from a to b, half width; the ground is left out here */
+export const CUTS = TUNNELS.flatMap(t => [[t.s0, -1], [t.s1, 1]].flatMap(([s, e]) => [0, 1].map(k => { const a = t.p.at(s + e * t.ramp * k * .5, 0, []), b = t.p.at(s + e * t.ramp * (k ? .97 : .5), 0, []); return [a[0], a[1], b[0], b[1], t.w + .25]; })));
+export const cutAt = (x, z, m = 0) => CUTS.some(([a, b, c, d, w]) => { const dx = c - a, dz = d - b, L = Math.hypot(dx, dz), u = ((x - a) * dx + (z - b) * dz) / L, v = ((x - a) * dz - (z - b) * dx) / L; return u > -m && u < L + m && Math.abs(v) < w + m; });
 let PL = null;
 /** red: roads and yards, green: grass and gardens, blue: water. Also a lookup for the builder. */
 export function plan() {
@@ -51,8 +60,8 @@ export function plan() {
   PL = { c, g, at, tex: null, /** nothing planned within r metres */ free(x, z, r = 0) { if (airside(x, z, r + 5) || lightLane(x, z)) return false; if (at(x, z)) return false; if (r) for (let a = 0; a < 6.2; a += .785) if (at(x + Math.cos(a) * r, z + S(a) * r)) return false; return true; }, texture() { if (!PL.tex) { PL.tex = new T.CanvasTexture(c); PL.tex.colorSpace = T.NoColorSpace; PL.tex.flipY = false; PL.tex.anisotropy = 8; } return PL.tex; } }; return PL;
 }
 /** flat strip along a path: uv = metres across, metres along; drawn straight over the ground without depth so that nothing fights at any distance */
-export function ribbon(paths) {
-  const P = [], U = [], K = [], I = []; for (const p of paths) { const b = P.length / 3; let s = 0; p.p.forEach((q, i) => { const a = p.p[Math.max(0, i - 1)], c = p.p[Math.min(p.n, i + 1)], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz) || 1, w = p.w / 2; for (const e of [-1, 1]) { P.push(q[0] - dz / l * w * e, 0, q[1] + dx / l * w * e); U.push(e * w, s); K.push(w, p.kind, q[2]); } if (i < p.n) I.push(b + i * 2, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 3); s += p.d; }); }
+export function ribbon(paths, deep = false) {
+  const P = [], U = [], K = [], I = []; for (const p of paths) { const b = P.length / 3; let s = 0; p.p.forEach((q, i) => { const a = p.p[Math.max(0, i - 1)], c = p.p[Math.min(p.n, i + 1)], dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz) || 1, w = p.w / 2; for (const e of [-1, 1]) { P.push(q[0] - dz / l * w * e, deep ? q[2] : 0, q[1] + dx / l * w * e); U.push(e * w, s); K.push(w, p.kind, q[2]); } if (i < p.n && (!deep || q[2] < -.01 || p.p[i + 1][2] < -.01)) I.push(b + i * 2, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 3); s += p.d; }); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('aK', new T.Float32BufferAttribute(K, 3)); g.setIndex(I); return g;
 }
 export const HASH = `float ph(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -62,15 +71,16 @@ export const NOFLIP = 'float faceDirection=1.; vec3 normal=normalize(vNormal); v
 const flat = (m, order) => { m.depthTest = false; m.depthWrite = false; return o => { o.renderOrder = order; o.frustumCulled = false; o.receiveShadow = false; return o; }; };
 /** asphalt, lanes, kerbs in black and yellow, footpaths, sodium pools at night; ballast and rails for the railways */
 export function roads() {
-  const U = { uN: { value: 0 } }, m = patch(new T.MeshStandardMaterial({ color: '#fff', roughness: .92, side: T.DoubleSide }), Object.assign(s => { s.uniforms.uN = U.uN; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aK; varying vec2 vU; varying vec3 vK; varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vU=uv; vK=aK; vW=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NOFLIP).replace('#include <common>', `#include <common>\nvarying vec2 vU; varying vec3 vK; varying vec2 vW; uniform float uN; ${HASH}\nvec3 glo=vec3(0.); float L(float d,float w,float px){ return clamp((w-abs(d))/max(px,1e-3)+.5,0.,1.)*min(1.,2.*w/max(px,1e-3)); }`).replace('#include <map_fragment>', `
+  const U = { uN: { value: 0 } }, mk = deep => patch(new T.MeshStandardMaterial({ color: '#fff', roughness: .92, side: T.DoubleSide }), Object.assign(s => { s.uniforms.uN = U.uN; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aK; varying vec2 vU; varying vec3 vK; varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vU=uv; vK=aK; vW=position.xz;'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', NOFLIP).replace('#include <common>', `#include <common>\nvarying vec2 vU; varying vec3 vK; varying vec2 vW; uniform float uN; ${HASH}\nvec3 glo=vec3(0.); float L(float d,float w,float px){ return clamp((w-abs(d))/max(px,1e-3)+.5,0.,1.)*min(1.,2.*w/max(px,1e-3)); }`).replace('#include <map_fragment>', `
+ ${deep ? 'if(vK.z>-.03) discard;' : 'if(vK.z<-.03) discard;'}
  { float u=vU.x, s=vU.y, w=vK.x, px=fwidth(u)+.5*fwidth(s)*.2+1e-4, pz=fwidth(s)+1e-4; float a=abs(u), n=pn(vW*.35), n2=pn(vW*2.3); vec3 c;
  if(vK.y>7.5){ float tr=vK.y>8.5?4.:2.; c=mix(vec3(.145,.115,.09),vec3(.20,.175,.145),n2)*(.75+.5*n); float g=fract((u+tr*2.6)/5.2)*5.2-2.6; float bed=step(abs(u),tr*2.6); float ra=max(L(g-.84,.045,px),L(g+.84,.045,px))*bed; c=mix(c,c*.62,step(fract(s/.65),.38)*step(abs(g),1.35)*bed*(1.-smoothstep(.15,.4,pz))); c=mix(c,vec3(.30,.27,.24),ra); c=mix(c,vec3(.24,.21,.15),smoothstep(w-2.2,w-.6,a)); }
  else { c=vec3(.088,.086,.083)*(.78+.34*n+.18*n2); c=mix(c,vec3(.17,.16,.145),smoothstep(.55,.75,pn(vW*.12+9.))*.35); c=mix(c,vec3(.045),smoothstep(.66,.72,pn(vW*vec2(.3,.21)+40.))*.5); float ln=vK.y>2.5?0.:1., med=vK.y<2.5?1.:0., lw=(w-3.2-1.)/(vK.y>1.5||w>11.?3.:2.);
   float x=a-1.; float d=abs(fract(x/lw+.5)-.5)*lw; float dash=smoothstep(.02,-.02,abs(fract(s/9.)-.5)-.17); c=mix(c,vec3(.50,.48,.42),L(d,.07,px)*dash*step(.6,x)*step(x,lw*2.6)*ln*.7*(1.-smoothstep(.6,2.5,pz)));
   float kb=step(.5,fract(s/1.6)); float kfar=smoothstep(.5,1.4,pz); vec3 kc=mix(mix(vec3(.55,.38,.04),vec3(.05),kb),vec3(.28,.20,.05),kfar); c=mix(c,kc,med*L(a-.85,.16,px)); c=mix(c,mix(vec3(.10,.13,.05),vec3(.20,.16,.10),n2),med*step(a,.72)); float fp=smoothstep(w-2.7-px,w-2.7+px,a); c=mix(c,mix(vec3(.30,.275,.235),vec3(.22,.19,.15),n)*(.86+.14*step(.06,abs(fract(s/1.2)-.5))),fp*ln); c=mix(c,kc*1.05,ln*L(a-(w-2.7),.14,px));
   float dust=smoothstep(w*.55,w-2.8,a)*.4*n; c=mix(c,vec3(.29,.24,.17),dust*(1.-fp)); if(vK.y<2.5){ float p=(fract(s/35.)-.5)*35.; float pool=exp(-p*p*.010)*exp(-pow((a-w*.62)/(w*.55),2.)); glo=vec3(1.,.50,.13)*c*(1.2*pool+.10)*uN*3.2; } }
- diffuseColor.rgb=c; }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=glo;'); }, { key: 'roads' }));
-  const g = new T.Group(), f = flat(m, -8); const flatRoads = Object.values(ROADS), a = f(new T.Mesh(ribbon(flatRoads), m)); g.add(a); const b = f(new T.Mesh(ribbon(Object.values(RAIL)), m)); b.renderOrder = -7; g.add(b); g.userData.U = U; return g;
+ ${deep ? 'float tn=smoothstep(-5.9,-6.35,vK.z); c*=1.-.9*tn; glo+=vec3(1.,.55,.18)*tn*.018*(.5+.5*smoothstep(.45,.1,abs(fract(s/12.)-.5)));' : ''} diffuseColor.rgb=c; }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=glo;'); }, { key: deep ? 'roadsd' : 'roads' })), m = mk(false);
+  const g = new T.Group(), f = flat(m, -8); const flatRoads = Object.values(ROADS), a = f(new T.Mesh(ribbon(flatRoads), m)); g.add(a); const b = f(new T.Mesh(ribbon(Object.values(RAIL)), m)); b.renderOrder = -7; g.add(b); const c = new T.Mesh(ribbon(TUNNELS.map(t => t.p), true), mk(true)); c.frustumCulled = false; g.add(c); g.userData.U = U; return g;
 }
 /** Arabian Sea and the creek: silty green water with wind ripples, swell and a surf line */
 export function water() {
