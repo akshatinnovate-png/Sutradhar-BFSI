@@ -1,7 +1,8 @@
 import * as T from '../../lib/three.module.min.js';
+import { SMOG } from '../fx/lightsky.js';
 /** adds the G-buffer output every opaque material must write */
 export function patch(m, fn) {
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('void main() {', 'layout(location = 1) out highp vec4 gBufOut;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gBufOut = vec4(0.0, 0.0, 0.0, 1.0);'); if (fn) fn(s); }; if (fn) m.customProgramCacheKey = () => fn.key || fn.toString().slice(0, 200); return m;
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, SMOG); s.fragmentShader = s.fragmentShader.replace('void main() {', 'layout(location = 1) out highp vec4 gBufOut;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gBufOut = vec4(0.0, 0.0, 0.0, 1.0);'); if (fn) fn(s); }; if (fn) m.customProgramCacheKey = () => fn.key || fn.toString().slice(0, 200); return m;
 }
 const std = o => patch(new T.MeshStandardMaterial(o)); let MM;
 /** simplified period airliners for the aprons: loft body + swept surfaces */

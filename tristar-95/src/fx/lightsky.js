@@ -2,6 +2,8 @@
 // first drawn small, then refined in tiles over the following frames so nothing stalls. It also lights the scene (PMREM) and gives the fog its colours.
 import * as T from '../../lib/three.module.min.js';
 import { rng } from '../geo.js';
+/** low smoke haze: density at the ground, 1/scale height, ground level, patchiness; and its colour. Nothing is drawn where a material does not carry these. */
+export const SMOG = { uSmog: { value: new T.Vector4(0, .02, 0, 0) }, uSmogC: { value: new T.Color(0, 0, 0) }, uHor: { value: new T.Color(0, 0, 0) } };
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const FS = `precision highp float; precision highp sampler3D; varying vec2 vUv; uniform vec3 sun, zen, mid, hor, glow, sunC, gnd, cloudA; uniform float cover, stars; uniform sampler3D N3;
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -27,7 +29,7 @@ export class LightSky {
   constructor(renderer, { size = 3072, radius = 5200 } = {}) {
     this.r = renderer; this.size = size; const u = this.u = { N3: { value: noise3() } }; for (const k of ['sun', 'zen', 'mid', 'hor', 'glow', 'sunC', 'gnd', 'cloudA']) u[k] = { value: new T.Vector3() }; u.cover = { value: .4 }; u.stars = { value: 0 }; this.q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: u, depthTest: false, depthWrite: false })); this.q.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.q); this.qc = new T.Camera();
     const rt = (w, h) => { const t = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); t.texture.mapping = T.EquirectangularReflectionMapping; t.texture.wrapS = T.RepeatWrapping; return t; }; this.lo = rt(Math.min(1024, size), Math.min(1024, size) / 2); this.hi = rt(size, size / 2); this.pm = new T.PMREMGenerator(renderer); this.tiles = 0;
-    this.mesh = new T.Mesh(new T.SphereGeometry(radius, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { m: { value: this.lo.texture } }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform sampler2D m; varying vec3 d; void main(){ vec3 n=normalize(d); vec2 uv=vec2(atan(n.z,n.x)/6.2831853+.5,asin(clamp(n.y,-1.,1.))/3.14159265+.5); gl_FragColor=vec4(textureLod(m,uv,0.).rgb,1.);
+    this.mesh = new T.Mesh(new T.SphereGeometry(radius, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { m: { value: this.lo.texture }, ...SMOG }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform sampler2D m; uniform vec4 uSmog; uniform vec3 uSmogC; varying vec3 d; void main(){ vec3 n=normalize(d); vec2 uv=vec2(atan(n.z,n.x)/6.2831853+.5,asin(clamp(n.y,-1.,1.))/3.14159265+.5); vec3 c=textureLod(m,uv,0.).rgb; if(uSmog.x>0.){ float h=max(0.,(cameraPosition.y-uSmog.z)*uSmog.y), y=n.y+.004*sin(atan(n.z,n.x)*9.)*uSmog.w, tau=uSmog.x/uSmog.y*exp(-h)/max(y,.0085); if(y<0.) tau=uSmog.x*7000.*exp(-min(h,2.5)*.5); c=mix(c,uSmogC*(1.+.25*dot(c,vec3(.33))),1.-exp(-min(tau,3.2))); } gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
@@ -38,10 +40,16 @@ export class LightSky {
   update() { if (!this.tiles) return; const N = 12, M = 5, i = this.tiles - 1, w = Math.ceil(this.size / N), h = Math.ceil((this.size / 4 + 4) / M), x = i % N, y = Math.floor(i / N); this.draw(this.hi, [x * w, this.size / 4 - 4 + y * h, w, h]); if (++this.tiles > N * M) { this.tiles = 0; this.draw(this.hi, [0, 0, this.size, this.size / 4 - 4]); this.mesh.material.uniforms.m.value = this.hi.texture; } }
 }
 /** aerial perspective that knows where the sun is; must run before any material compiles */
-export function sunFog() { const C = T.ShaderChunk; if (C._sf) return; C._sf = 1; C.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogV;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\n vFogDepth=-mvPosition.z; vFogV=mvPosition.xyz;\n#endif'; C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogV;'); C.fog_fragment = `#ifdef USE_FOG
- { float fd=length(vFogV), ff=1.-exp(-fd*fogDensity*(1.+fd*fogDensity*.9)); vec3 fc=fogColor;
+export function sunFog() { const C = T.ShaderChunk; if (C._sf) return; C._sf = 1; C.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec3 vFogV;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\n vFogDepth=-mvPosition.z; vFogV=mvPosition.xyz;\n#endif'; C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogV; uniform vec4 uSmog; uniform vec3 uSmogC, uHor;'); C.fog_fragment = `#ifdef USE_FOG
+ { float fd=length(vFogV), ff=1.-exp(-fd*fogDensity*(1.+fd*fogDensity*.9)); vec3 fc=fogColor; if(uHor.r>0.) fc=mix(fc,uHor,smoothstep(1800.,8500.,fd)*.8);
 #if defined(STANDARD) && NUM_DIR_LIGHTS > 0
  float fm=max(dot(normalize(vFogV),directionalLights[0].direction),0.); fc+=directionalLights[0].color*(.012*pow(fm,3.)+.028*pow(fm,14.));
 #endif
- gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff); }
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff);
+ if(uSmog.x>0.){ vec3 wd=vec3(dot(viewMatrix[0].xyz,vFogV),dot(viewMatrix[1].xyz,vFogV),dot(viewMatrix[2].xyz,vFogV)), wp=cameraPosition+wd; float a=max(0.,(cameraPosition.y-uSmog.z)*uSmog.y), b=max(0.,(wp.y-uSmog.z)*uSmog.y), k=b-a, m=abs(k)>.002?(exp(-a)-exp(-b))/k:exp(-a); vec2 q=wp.xz*.0021; float pt=1.+uSmog.w*(sin(q.x+1.7*sin(q.y*.7))*sin(q.y*1.3+sin(q.x*.6))+.5*sin(q.x*2.7+q.y*1.9)); float tau=uSmog.x*min(fd,2600.+fd*.18)*m*pt;
+ vec3 sc=uSmogC;
+#if defined(STANDARD) && NUM_DIR_LIGHTS > 0
+ sc+=directionalLights[0].color*.022*pow(max(dot(normalize(vFogV),directionalLights[0].direction),0.),6.);
+#endif
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,sc,1.-exp(-tau)); } }
 #endif`; }
