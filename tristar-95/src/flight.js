@@ -50,7 +50,7 @@ export class Flight {
   tick(dt) {
     if (!this.kind) return; const a = this.a;
     if (this.ph === 'shut') { if (this.hook('shut')) { this.ph = 'back'; } this.next = 'Closing the doors.'; return; }
-    if (this.ph === 'back') { this.next = 'The bridge is pulling back.'; if (this.hook('docked')) return; this.ph = 'fly'; this.S.pins = 0; this.sw.beac = this.sw.taxi = true; this.event('ready'); if (this.kind === 'npc') { const n = this.tr.adopt(a.call, (...q) => this.place(...q)); this.a = n; this.wait = 6; n.toured = false; n.tour = null; if (this.len) { n.tour = tour(n.m || this.tr.m, this.len > 1 ? 232000 : 92000); n.top = this.len > 1 ? 10668 : 6100; } } else this.tr.ext = a; return; }
+    if (this.ph === 'back') { this.next = 'The bridge is pulling back.'; if (this.hook('docked')) return; this.ph = 'fly'; this.S.pins = 0; this.sw.beac = this.sw.taxi = true; this.event('ready'); if (this.kind === 'npc') { const n = this.tr.adopt(a.call, (...q) => this.place(...q)); this.a = n; this.wait = 6; n.toured = false; n.tour = null; if (this.len) { n.tour = tour(n.m || this.tr.m, this.len > 1 ? 232000 : 150000); n.top = this.len > 1 ? 10668 : 6100; } } else this.tr.ext = a; return; }
     if (this.kind === 'npc') this.ride(dt); else if (!this.crashed) this.fly(dt); this.n1 = Math.max(...this.I.n1); this.note(dt);
   }
   // ---------------------------------------------------------------- crew of three on the rails
