@@ -28,9 +28,12 @@ export class People { // shared asset library
     const L = new People(), [m, b, t] = await Promise.all([fetch(base + 'people.json').then(r => r.json()), unpack(base + 'people.pack.json'), new T.TextureLoader().loadAsync(base + 'people_a.png')]); t.colorSpace = T.NoColorSpace; t.anisotropy = 4; L.m = m; L.b = b; L.mask = t; L.P = Object.fromEntries(m.people.map(p => [p.name, p])); L.B = Object.fromEntries(m.bones.map((n, i) => [n, i])); return L;
   }
   raw(e) { const b = this.b, n = e.n, q = new Int16Array(b, e.p, n * 3), pos = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = q[i] / 8000; return { n, pos, nor: new Int8Array(b, e.nr, n * 4), uv: new Float32Array(b, e.uv, n * 2), si: new Uint8Array(b, e.si, n * 4), sw: new Uint8Array(b, e.sw, n * 4), a: new Uint8Array(b, e.a, n * 4), x: new Uint16Array(b, e.x, e.i) }; }
-  geo(e) { const r = this.raw(e), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(r.nor, 4, true)); g.setAttribute('uv', new T.BufferAttribute(r.uv, 2)); g.setAttribute('skinIndex', new T.BufferAttribute(r.si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(r.sw, 4, true)); g.setAttribute('aX', new T.BufferAttribute(r.a, 4)); g.setIndex(new T.BufferAttribute(r.x, 1)); return g; }
+  /** shared between everybody of the same build */
+  geo(e) { return e.G = e.G || this.make(e); }
+  shells(es, layers) { const e = es[0], k = 'S' + layers; return e[k] = e[k] || this.fur(es, layers); }
+  make(e) { const r = this.raw(e), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(r.nor, 4, true)); g.setAttribute('uv', new T.BufferAttribute(r.uv, 2)); g.setAttribute('skinIndex', new T.BufferAttribute(r.si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(r.sw, 4, true)); g.setAttribute('aX', new T.BufferAttribute(r.a, 4)); g.setIndex(new T.BufferAttribute(r.x, 1)); return g; }
   /** several geometries of one kind joined; `layers` repeats the mesh as fur shells */
-  shells(es, layers) {
+  fur(es, layers) {
     const R = es.map(e => this.raw(e)), n = R.reduce((a, r) => a + r.n, 0), ni = R.reduce((a, r) => a + r.x.length, 0), g = new T.BufferGeometry(), P = new Float32Array(n * layers * 3), N = new Int8Array(n * layers * 4), U = new Float32Array(n * layers * 2), S = new Uint8Array(n * layers * 4), W = new Uint8Array(n * layers * 4), A = new Uint8Array(n * layers * 4), I = new Uint32Array(ni * layers); let o = 0, io = 0;
     for (let l = 0; l < layers; l++) for (const r of R) { P.set(r.pos, o * 3); N.set(r.nor, o * 4); U.set(r.uv, o * 2); S.set(r.si, o * 4); W.set(r.sw, o * 4); A.set(r.a, o * 4); for (let i = 0; i < r.n; i++) A[(o + i) * 4] = Math.round(l / Math.max(1, layers - 1) * 255); for (let i = 0; i < r.x.length; i++) I[io + i] = r.x[i] + o; o += r.n; io += r.x.length; }
     g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 4, true)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setAttribute('skinIndex', new T.BufferAttribute(S, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(W, 4, true)); g.setAttribute('aX', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(I, 1)); return g;
@@ -44,7 +47,7 @@ export class People { // shared asset library
       // baked self-occlusion: overall and from above, slightly red where light leaks through skin
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ float a=vX.y/255., u=vX.z/255.; vec3 o=mix(vec3(a),pow(vec3(a),vec3(.62,1.05,1.2)),gS)*mix(.42,1.18,smoothstep(0.,1.,u)); reflectedLight.indirectDiffuse*=o; reflectedLight.indirectSpecular*=a*mix(.4,1.,u); reflectedLight.directDiffuse*=mix(.35,1.,a); outgoingLight=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+reflectedLight.directSpecular+reflectedLight.indirectSpecular+totalEmissiveRadiance;
  float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); outgoingLight+=(reflectedLight.indirectDiffuse+.3*reflectedLight.directDiffuse)*fr*gS*.35; }\n#include <opaque_fragment>`);
-    }; const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => 'ppl' + kind + (k0 ? k0.call(m) : ''); return m; };
+    }; const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => 'ppl' + kind + (kind === 'hair' ? def.hair : '') + (k0 ? k0.call(m) : ''); return m; };
     return {
       skin: mk('skin', { color: '#fff' }, `{ vec2 u=(vU-vec2(.635,.14))/.69; float face=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); vec3 M=texture2D(uMask,clamp(u,0.,1.)).rgb*face; float a=np(vR*19.),b=np(vR*70.),c=np(vR*420.),d=np(vR*1300.);
  vec3 s=uSkin*.88*(.90+.14*a+.10*b)*mix(vec3(1.),vec3(1.05,.95,.90),smoothstep(.45,.8,np(vR*33.+7.))*.8); s*=1.-.16*smoothstep(.74,.86,c)*smoothstep(.4,.8,a); s=mix(s,s*vec3(.70,.62,.62),M.b*.55);
@@ -120,12 +123,12 @@ export class Person {
   solid(g) { const a = g.attributes.aX; for (let i = 0; i < a.count; i++) { a.array[i * 4] = 0; a.array[i * 4 + 3] = 255; } return g; }
   capOn(v) { if (this.meshes.cap) this.meshes.cap.visible = v; }
   headVisible(v) { for (const k of ['hair', 'bun', 'beard', 'eye', 'lash', 'teeth', 'cap']) if (this.meshes[k]) this.meshes[k].layers.set(v ? 0 : 2); this.hideHead = !v; }
-  apply(P) { this.pose = P; this.rig.solve(P, this.face); this.bones.forEach((b, i) => { b.position.copy(this.rig.p[i]); b.quaternion.copy(this.rig.g[i]); }); }
+  apply(P) { this.pose = P; this.rig.solve(P, this.face); this.bones.forEach((b, i) => { b.position.copy(this.rig.p[i]); b.quaternion.copy(this.rig.g[i]); }); if (this.hs && this.hs !== 1) { const B = this.lib.B, h = this.rig.p[B.head]; for (const n of ['head', 'jaw', 'eyeL', 'eyeR', 'lidL', 'lidR']) { const b = this.bones[B[n]]; b.position.sub(h).multiplyScalar(this.hs).add(h); b.scale.setScalar(this.hs); } } }
   /** eases towards the wanted pose, keeps the face alive */
   update(dt, P, { rate = 7, talk = 0, gaze = null } = {}) {
     this.t += dt; if ((this.tb -= dt) < 0) { this.tb = 1.8 + Math.random() * 4.5; this.bk = .16; } this.bk = Math.max(0, (this.bk || 0) - dt); this.face.blink = Math.sin(clamp(this.bk / .16) * Math.PI) ** .7 || 0; if ((this.te -= dt) < 0) { this.te = .6 + Math.random() * 2.6; this.et = gaze || [(Math.random() - .5) * .3, (Math.random() - .5) * .12]; } const e = this.et || [0, 0]; for (let i = 0; i < 2; i++) this.face.eye[i] += (e[i] - this.face.eye[i]) * Math.min(1, dt * 26);
     this.face.talk = talk ? (.35 + .65 * Math.abs(Math.sin(this.t * 9.3) * Math.sin(this.t * 5.1 + 1))) * talk : this.face.talk * .8; this.cur = this.cur ? blend(this.cur, P, Math.min(1, dt * rate)) : P; this.apply(this.cur);
   }
   joint(n) { return this.rig.p[this.lib.B[n]]; }
-  dispose() { this.g.removeFromParent(); for (const m of Object.values(this.meshes)) m.geometry.dispose(); }
+  dispose() { this.g.removeFromParent(); }
 }

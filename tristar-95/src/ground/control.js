@@ -6,7 +6,7 @@ const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 /** text as it is said on the air: figures one at a time */
 export const spoken = t => t.replace(/(\d)\.(\d)/g, '$1 decimal $2').replace(/\b(\d+),(\d{3})\b/g, (_, a) => a + ' thousand').replace(/\d+/g, d => [...d].map(c => NUM[c]).join(' ')).replace(/\bQNH\b/g, 'Q N H').replace(/\bAlpha\b/g, 'alpha');
 const norm = t => ' ' + t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\b([a-z]+)\b/g, (w) => w in WORDS && w !== 'oh' ? WORDS[w] : w).replace(/(\d) (?=\d)/g, '$1').replace(/\s+/g, ' ').trim() + ' ';
-export const LABEL = { stand: 'At Gate 5', push: 'Pushing back', pushed: 'Ready to taxi', out: 'Taxiing out', approach: 'On final', around: 'Going around', circuit: 'In the circuit', roll: 'Landing roll', back: 'Taxiing', home: 'Taxiing in', hold: 'Holding short', line: 'Lining up', go: 'On the runway' };
+export const LABEL = { stand: 'At Gate 5', push: 'Pushing back', pushed: 'Ready to taxi', out: 'Taxiing out', approach: 'On final', around: 'Going around', circuit: 'In the circuit', cruise: 'En route', roll: 'Landing roll', back: 'Taxiing', home: 'Taxiing in', hold: 'Holding short', line: 'Lining up', go: 'On the runway' };
 const DO = {
   land: { t: 'cleared to land', re: /\bclear(ed)? (to )?land\b|\bland (runway )?(27|14|32|9|09)\b|\bclear(ed)? (runway )?(27|14|32|9|09) land/, ok: a => a.st === 'approach', f: a => { a.clr.land = true; }, rb: (c, a) => `Cleared to land runway ${RW(a)}, ${c}`, no: 'we are not on approach' },
   around: { t: 'go around', re: /\bgo(ing)? ?around\b|\bovershoot\b|\bbreak off\b/, ok: a => a.st === 'approach', f: a => { a.clr.around = true; }, rb: c => `Going around, ${c}`, no: 'we are not on approach' },
