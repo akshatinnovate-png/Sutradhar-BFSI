@@ -1,6 +1,6 @@
-"""Every module the game imports, starting at src/gate.js: python3 tools/pageset.py < list-of-served-paths  prints what the page lacks."""
+"""Every module the game imports, starting at src/boot.js, src/gate.js and src/india/main.js: python3 tools/pageset.py < list-of-served-paths  prints what the page lacks."""
 import os, re, sys
-have = set(sys.stdin.read().split()); seen = set(); todo = ['src/gate.js']
+have = set(sys.stdin.read().split()); seen = set(); todo = ['src/boot.js', 'src/gate.js', 'src/india/main.js']
 while todo:
     f = todo.pop()
     if f in seen: continue
