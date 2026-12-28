@@ -1,6 +1,7 @@
 import { Store } from './store.js';
 import { R, C, D2R, latOf, lonOf, noise2, smooth, clamp, mercX, mercY } from '../geo.js';
 let S, AP = [];            // AP: airports as flatten pads {u,v,cos,alt,runs:[{x0,y0,x1,y1}],r}
+const DEL = [mercX(77.20), mercY(28.61), C * Math.cos(28.61 * D2R)];
 const N = 64, H = 128;     // N quads per side for geometry, H texels for the normal/height map
 const cr = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
@@ -73,6 +74,8 @@ async function build(m) {
       let amp = (rough * (res < 90 ? .16 : .55) + Math.min(1.2, res * .004)) * (1 - w); if (amp > .05) h += detail(u * C, v * C, lam, step * 2, rel) * amp;
     }
     if (w > 0 && h < 3) h = h * (1 - w) + Math.min(h, 0) * w;
+    // the laid-out centre of New Delhi: levelled streets and lawns, free of the bumps the elevation data takes from roofs and trees
+    if (step < 60) { const e = (u - DEL[0]) * DEL[2], n = (DEL[1] - v) * DEL[2], q = Math.max(Math.abs(e - 2000) / 3300, Math.abs(n - 700) / 2700); if (q < 1) { const t = 1 - smooth(.8, 1, q); let s = 0, W0 = 0; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const g = Math.exp(-(a * a + b * b) / 4.5); s += g * f(u + a * 62 / DEL[2], v + b * 62 / DEL[2]); W0 += g; } h += (s / W0 - h) * t; } }
     for (const a of near) { // grade airfields flat
       const px = (u - a.u) * C * a.cos, py = (v - a.v) * C * a.cos; let best = 1e9;
       for (const r of a.runs) { const L = clamp(((px - r[0]) * r[2] + (py - r[1]) * r[3]) / r[4], 0, 1), qx = px - r[0] - r[2] * L, qy = py - r[1] - r[3] * L; best = Math.min(best, qx * qx + qy * qy); }
