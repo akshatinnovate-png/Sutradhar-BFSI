@@ -36,8 +36,19 @@ const M32 = new Mode({ id: '32', name: '32', hdg: X.hdg + 180, u: [-X.u[0], -X.u
   for (const m of [M27, M14, M32]) { for (const k of ['line', 'heavy']) { const r = m.R[k], q = r.at(r.len); r.z = m.loc(q[0], q[1])[0]; } m.R.circuit = route([[-5200, 0], [-7600, 0], [-7600, -4055], [10400, -4055], [10400, 0], [7600, 0]].map(p => m.at(...p)), 1900, 150); }
 }
 export const MODES = { 27: M27, 14: M14, 32: M32 };
+/** where the TriStar comes in: gate 5, gate 4 when 5 is taken, or stand 2 out on the apron, with steps and a coach */
+export const BAYS = { 5: { id: '5', n: 'gate 5', N: 'Gate 5', z: 0, bridge: true }, 4: { id: '4', n: 'gate 4', N: 'Gate 4', z: -102, bridge: true }, 2: { id: '2', n: 'stand 2', N: 'Stand 2', z: -246, bridge: false } };
+const RAW = Object.fromEntries(Object.values(MODES).map(m => [m.id, [m.homeTaxi, m.homeRb, m.way]]));
+export function setBay(b) {
+  const z = b.z, S = v => M27.at(v), say = t => t.replace('gate 5', b.n).replace('Gate 5', b.N), G = [GATE[0], z]; Object.assign(BAY, b); for (const m of Object.values(MODES)) [m.homeTaxi, m.homeRb, m.way] = RAW[m.id].map(say);
+  if (z) M14.way = `Straight on along Bravo, across runway 09-27, then turn left onto Alpha. ${b.N} is on your right: turn in and follow the yellow line.`;
+  const h32 = arc(world(X.b), CROSS, [TW, 0], 46), e = [[TW, z - 4], G]; M27.HOME = [S(-800), [TW, -800], ...e]; M27.R.home = route([S(-680), ...M27.HOME], 44); M27.dock = route([[TW, z - 300], ...e], 44);
+  M14.HOME = z ? [Q1, Q2, [TW, 0], [TW, z], G] : [Q1, Q2, G]; M14.R.home = route([M14.at(M14.exit), ...M14.HOME], 46); M14.dock = z ? route([[TW, 0], [TW, z], G], 44) : route([[-230, 0], G], 44);
+  M32.HOME = [...h32.filter(p => p[1] < z - 60 || p[0] !== TW), ...e]; M32.R.home = route([M32.at(M32.exit), ...M32.HOME], 44); M32.dock = M27.dock;
+}
+export const BAY = { ...BAYS[5] };
 /** way from the landing run at z to the stand; whoever has rolled past the turn-off goes round at the end and comes back to it */
-export function homeward(m, z) { const from = m.at(z + 5); if (m === M27) return route([from, ...m.HOME], 44); if (z > m.exit + 6) return route([from, ...(m === M14 ? [] : [m.at(m.exit)]), ...m.HOME], 44); const e = m === M14 ? 1 : -1, back = m === M14 ? [Q1, Q2, GATE] : [CROSS, [TW, -4], GATE]; return route([from, ...turn(e), ...back], 44); }
+export function homeward(m, z) { const from = m.at(z + 5); if (m === M27) return route([from, ...m.HOME], 44); if (z > m.exit + 6) return route([from, ...(m === M14 ? [] : [m.at(m.exit)]), ...m.HOME], 44); const e = m === M14 ? 1 : -1, back = m === M14 ? M14.HOME : [CROSS, [TW, BAY.z - 4], [GATE[0], BAY.z]]; return route([from, ...turn(e), ...back], 44); }
 /** on either runway, or within m metres of its edge */
 export const onPavement = (x, z, m = 0) => (Math.abs(x - RW) < 34 + m && Math.abs(z) < 1720) || (() => { const s = (x - X.x) * X.u[0] + (z - X.z) * X.u[1], d = (x - X.x) * X.n[0] + (z - X.z) * X.n[1]; return Math.abs(d) < 34 + m && s > X.a - 70 && s < X.b + 70; })();
 /** full route for the captain, with a kilometre of runway beyond the line-up point */

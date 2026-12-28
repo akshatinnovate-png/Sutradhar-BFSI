@@ -41,7 +41,7 @@ function stainMap(N) {
   for (const [x, z, w, h] of [[-9.0, -13.6, 3.4, 2.1], [6.2, 16.4, 2.2, 4.4], [-24, 6.2, 5.6, 1.5], [22.6, 11.2, 1.8, 2.6], [31, -7, 2.6, 1.8], [-38, -9, 3.0, 5.8], [-47, 14, 6, 2.2], [13.4, -18.4, 2.2, 1.6], [37.4, 7.4, 3.2, 2.2], [-19.8, 22.6, 4.4, 3.0], [1.2, -31, 5.8, 1.4], [28.2, 24.2, 1.5, 3.8], [-56, -28, 3, 3], [-14, 41, 5, 2]]) { g.fillStyle = 'rgba(0,0,255,1)'; g.save(); g.translate(x, z); g.rotate((r() - .5) * .04); g.fillRect(-w / 2, -h / 2, w, h); g.restore(); } return c;
 }
 const GL = `
-varying vec3 vSp; uniform sampler2D uPaint, uStain; uniform vec4 uMap; uniform float uWet, uPlane; uniform sampler2D uTown; float gR, gH, gP;
+varying vec3 vSp; uniform sampler2D uPaint, uStain; uniform vec4 uMap; uniform float uWet, uPlane, uBay; uniform sampler2D uTown; float gR, gH, gP;
 float gh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 gh2(vec2 p){ return vec2(gh(p),gh(p+57.3)); }
 ${PAVE}
@@ -56,6 +56,7 @@ void ground(inout vec3 col){
  // ---- which surface
  float xe=p.x+ (gn(p*.7)-.5)*.10, taxi=smoothstep(${EDGE.toFixed(1)}-.52-.03,${EDGE.toFixed(1)}-.52+.03,-xe+2.*(${EDGE.toFixed(1)}-.52)); float sh0=-106.3+(gf(p*.35)-.5)*2.2, shoulder=smoothstep(.25,-.25,p.x-sh0); float grass=smoothstep(1.5,-3.5,p.x+114.+(gf(p*.22)-.5)*9.);
  vec4 pt=vec4(0.), sn=vec4(0.); vec2 uv=(p-uMap.xy)/uMap.z; if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){ vec2 u2=vec2(uv.x,1.-uv.y); pt=texture2D(uPaint,u2); sn=texture2D(uStain,u2+ (vec2(n3,gn(p*7.+40.))-.5)*.0012); }
+ if(uBay!=0.){ vec2 b=vec2(p.x,p.y-uBay), w=(b-uMap.xy)/uMap.z; if(w.x>0.&&w.x<1.&&w.y>0.&&w.y<1.&&(length(b+vec2(30.,0.))>4.2)&&abs(b.y)<46.){ vec2 u2=vec2(w.x,1.-w.y); pt=max(pt,texture2D(uPaint,u2)); sn=max(sn,texture2D(uStain,u2)); } }
  // ---- poured concrete
  const float S=6.; vec2 sl=p/S+vec2(.06,.5), id=floor(sl), f=(fract(sl)-.5)*S; float h0=gh(id), h1=gh(id+17.7), h2=gh(id+91.3); vec2 e=S*.5-abs(f+ (vec2(gn(p*2.3),gn(p*2.3+9.))-.5)*.02); float ed=min(e.x,e.y), cor=length(max(vec2(.55)-e,0.)); 
  vec3 cc=mix(vec3(.262,.250,.222),vec3(.318,.306,.276),n1*.6+n2*.4); cc*=1.+(h0-.5)*.105; cc*=.96+.08*n3; cc*=mix(vec3(1.),vec3(1.05,1.0,.92),h1*.6); cc*=1.-.16*smoothstep(.45,.72,gf(p*.32+h2*40.))*(.5+h1);
@@ -92,9 +93,9 @@ void ground(inout vec3 col){
  float pu=smoothstep(.66-.30*uWet,.70-.30*uWet,gf(p*.23+70.)*.8+h2*.2)*step(.001,uWet)*(1.-shoulder); c=mix(c,c*.42,max(pu,uWet*.4)); rough=mix(rough,.05,pu); H=mix(H,0.,pu);
  col=c; gR=clamp(rough,.05,1.); gH=H; gP=px; }`;
 function groundMat(ren) {
-  const big = Math.min(4096, ren ? ren.capabilities.maxTextureSize : 4096), tx = (c, a) => { const t = new T.CanvasTexture(c); t.anisotropy = a; t.colorSpace = T.NoColorSpace; return t; }, U = { uPaint: { value: tx(paintMap(big), 16) }, uStain: { value: tx(stainMap(2048), 8) }, uMap: { value: new T.Vector4(MAP.x0, MAP.z0, MAP.s, 0) }, uWet: { value: 0 }, uPlane: { value: 1 }, uTown: { value: plan().texture() } };
+  const big = Math.min(4096, ren ? ren.capabilities.maxTextureSize : 4096), tx = (c, a) => { const t = new T.CanvasTexture(c); t.anisotropy = a; t.colorSpace = T.NoColorSpace; return t; }, U = { uPaint: { value: tx(paintMap(big), 16) }, uStain: { value: tx(stainMap(2048), 8) }, uMap: { value: new T.Vector4(MAP.x0, MAP.z0, MAP.s, 0) }, uWet: { value: 0 }, uBay: { value: 0 }, uPlane: { value: 1 }, uTown: { value: plan().texture() } };
   const m = patch(new T.MeshStandardMaterial({ color: '#fff', roughness: 1, metalness: 0 }), Object.assign(s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSp;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vSp=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GL).replace('#include <map_fragment>', 'ground(diffuseColor.rgb);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', `{ float k=1.-smoothstep(.004,.02,gP); vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1)*faceDirection; vec3 gg=sign(dt)*(dFdx(gH)*r1+dFdy(gH)*r2); normal=normalize(mix(normal,normalize(abs(dt)*normal-gg),k*.75)); }`); s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
- { vec2 b=vSp.xz; float az=abs(b.y), fu=exp(-pow(az/3.1,2.))*smoothstep(-24.,-17.,b.x)*smoothstep(27.5,21.,b.x), wx=mix(7.,-7.5,clamp((az-3.)/22.,0.,1.)), wc=mix(10.,3.2,clamp((az-3.)/22.,0.,1.)), wg=smoothstep(26.,22.,az)*smoothstep(0.,2.,az)*smoothstep(wc*.75,wc*.2,abs(b.x-wx+wc*.5)); float o=uPlane*max(fu,wg*.55); reflectedLight.indirectDiffuse*=1.-.50*o; reflectedLight.indirectSpecular*=1.-.86*o; }`); }, { key: 'apron' })); m.userData.U = U; return m;
+ { vec2 b=vSp.xz-vec2(0.,uBay); float az=abs(b.y), fu=exp(-pow(az/3.1,2.))*smoothstep(-24.,-17.,b.x)*smoothstep(27.5,21.,b.x), wx=mix(7.,-7.5,clamp((az-3.)/22.,0.,1.)), wc=mix(10.,3.2,clamp((az-3.)/22.,0.,1.)), wg=smoothstep(26.,22.,az)*smoothstep(0.,2.,az)*smoothstep(wc*.75,wc*.2,abs(b.x-wx+wc*.5)); float o=uPlane*max(fu,wg*.55); reflectedLight.indirectDiffuse*=1.-.50*o; reflectedLight.indirectSpecular*=1.-.86*o; }`); }, { key: 'apron' })); m.userData.U = U; return m;
 }
 /** lounge windows: a room is ray-cast behind every pane, with lit ceiling, terrazzo, rows of chairs and people waiting */
 function lounge() {
@@ -116,6 +117,8 @@ export class Stand {
     this.g = new T.Group(); this.mat = groundMat(renderer); const ge = new T.PlaneGeometry(26000, 26000, 1, 1); ge.rotateX(-Math.PI / 2); const m = this.ground = new T.Mesh(ge, this.mat); m.receiveShadow = true; m.renderOrder = -9.5; Object.assign(this.mat, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 240 }); this.g.add(m); this.edge(); if (terminal) this.terminal(); this.clutter();
   }
   set plane(v) { this.mat.userData.U.uPlane.value = v ? 1 : 0; }
+  /** the same paint and oil a second time, at the stand the TriStar has been given */
+  set bay(z) { this.mat.userData.U.uBay.value = z; }
   set wet(v) { this.mat.userData.U.uWet.value = v; }
   /** flush taxiway fittings, grass tussocks along the shoulder */
   edge() {
