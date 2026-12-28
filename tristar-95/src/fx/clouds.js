@@ -11,13 +11,14 @@ float cloudTop(float w){ return mix(uBase+650.,uTop,w*w*sqrt(w)); }
 float dens(vec3 p,float alt,float w,bool fine){ float top=cloudTop(w), h=(alt-uBase)/(top-uBase); if(h<=0.||h>=1.||w<=.01) return 0.;
   float prof=smoothstep(0.,.09,h)*(1.-smoothstep(.55,1.,h)*(1.-.25*w)); vec2 s=textureLod(tShape,p/9600.+uO0,0.).rg; float c=w*(.62+.38*uCov)*prof; float d=s.r-(1.-c*.92); if(d<=0.) return 0.; d/=max(.18,c);
   if(fine){ float e=textureLod(tErode,p/1130.+uO1,0.).r; e=mix(e,1.-e,clamp(h*4.,0.,1.)); d=clamp((d-e*.28)/(1.-e*.28),0.,1.); } return clamp(d,0.,1.)*mix(.55,1.35,h); }
+uniform float uWin; float snowAt(vec3 p){ return uWin<.001?0.:uWin*smoothstep(1360.,1570.,altOf(p)); }
 float cloudShade(vec3 p,vec3 sun){ float mu=max(dot(sun,uCUp),.06), a=altOf(p), m=uBase+.22*(uTop-uBase); if(a>uTop) return 1.; float t=max(0.,(m-a))/mu; if(t>60000.) t=60000.; vec3 q=p+sun*t; float w=weather(q); float d=dens(q,uBase+.32*(cloudTop(w)-uBase),w,false); return mix(1.,exp(-d*5.5*uDens),clamp(uCov*6.,0.,1.)); }
 `;
 export class Clouds {
   constructor(renderer, atm) {
     this.r = renderer; this.atm = atm; this.scale = .5; this.frame = 0; this.enabled = true;
     const v3 = () => ({ value: new T.Vector3() });
-    this.su = { tShape: { value: null }, tErode: { value: null }, uO0: v3(), uO1: v3(), uO2: v3(), uO3: v3(), uCov: { value: .4 }, uBase: { value: 1300 }, uTop: { value: 5200 }, uDens: { value: 1 }, uCamAlt: { value: 0 }, uCUp: v3() };
+    this.su = { uWin: { value: 0 }, tShape: { value: null }, tErode: { value: null }, uO0: v3(), uO1: v3(), uO2: v3(), uO3: v3(), uCov: { value: .4 }, uBase: { value: 1300 }, uTop: { value: 5200 }, uDens: { value: 1 }, uCamAlt: { value: 0 }, uCUp: v3() };
     this.u = { ...atm.u, ...this.su, tDepth: { value: null }, uProjInv: { value: new T.Matrix4() }, uView2W: { value: new T.Matrix4() }, uZ: { value: new T.Vector4() }, uJit: { value: 0 }, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uSteps: { value: 72 }, uRays: { value: 1 }, uFog: { value: 0 }, uCirrus: { value: .35 }, uFlash: { value: 0 }, uGndGlow: { value: new T.Color() } };
     this.march = new FullScreen(SKY + CLOUD + `
       uniform sampler2D tDepth; uniform mat4 uProjInv,uView2W; uniform vec4 uZ; uniform float uJit,uRays,uFog,uCirrus,uFlash; uniform vec3 uAmb,uSunC,uGndGlow; uniform int uSteps; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;

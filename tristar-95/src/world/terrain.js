@@ -21,7 +21,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 in vec2 vUv; in vec3 vP;
 uniform sampler2D tNrm,tCol,tCov,tNtl,tNoise,tField,tCity,tCanopy,tLights; uniform sampler2DArray tOc0,tOc1,tOc2;
 uniform vec3 uTC,uTV; uniform vec3 uF0,uF1,uF2,uF3,uF4,uF5; uniform float uSea,uCosL,uFarm,uHi,uSnow; uniform vec3 uCenter; 
-uniform vec3 uAmb,uSunC; uniform float uTime,uNight,uWind; uniform vec4 uOcS; uniform float uSeason;
+uniform vec3 uAmb,uSunC; uniform float uTime,uNight,uWind; uniform vec4 uOcS; uniform float uSeason; uniform vec3 uApO,uApF,uApR; uniform vec4 uApB;
 vec2 at(vec3 f){ return f.xy+vUv*f.z; }
 vec3 rnm(vec3 n,vec2 d){ return normalize(vec3(n.xy+d*n.z,n.z)); }
 vec4 oc(sampler2DArray s,vec2 uv,float loop){ float f=fract(uTime/loop)*48.; float a=floor(f), b=mod(a+1.,48.); return mix(texture(s,vec3(uv,a)),texture(s,vec3(uv,b)),f-a)*2.-1.; }
@@ -52,6 +52,10 @@ void main(){
   { vec3 sn=vec3(.78,.81,.86)*(.9+.1*n1.r); base=mix(base,mix(sn,col*1.12,uHi*.45),snow*(1.-rk*.75*(1.-uHi*.5))); rough=mix(rough,.6,snow); }
   // --- towns
   float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); cc=mix(cc,col*(.55+1.5*dot(cc,vec3(3.))),uHi*(.90-.30*near3)); base=mix(base,mix(cc,col*1.1,.22+.3*uHi),bt*.86*mix(1.,1.-smoothstep(900.,4200.,dist),uHi)); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
+  // --- mown grass inside the fence of the one airfield that is drawn in full
+  if(uApB.y>uApB.x){ vec3 q=vP-uApO; float s=dot(q,uApF), x=dot(q,uApR), e=max(max(uApB.x-s,s-uApB.y),max(uApB.z-x,x-uApB.w)), k=1.-smoothstep(-30.,90.,e+(n1.r-.5)*120.); if(k>0.){ vec3 g=mix(vec3(.098,.092,.048),vec3(.058,.080,.030),smoothstep(.36,.66,n1.g*.5+n2.r*.5))*(.82+.36*n3.g); base=mix(base,g,k); bt*=1.-k; crop*=1.-k; dn=mix(dn,(n2.rg-.5)*.3*near2,k); rough=mix(rough,.95,k); } }
+  // --- winter: snow lies on everything flat; bunds, roads, bare hedges and steep rock show through
+  float ws=snowAt(vP); if(ws>.001){ float drift=smoothstep(.25,.62,n2.r*.6+n1.g*.4), open=1.-tm*.62-rk*.62-bt*mix(.26,.06,near3); vec4 wf=texture(tField,at(uF1)*(1.+uHi)); float bund=(1.-smoothstep(.06,.30,wf.g))*smoothstep(.2,.6,crop)*near1*(1.-smoothstep(2500.,9000.,dist)); float k=clamp(ws*open*(1.-bund*.42)*(.80+.24*drift),0.,1.); k*=1.-.45*smoothstep(.50,.66,n3.r)*near3*step(.35,crop+tm); float tr=(1.-smoothstep(.0,.35,n4.r))*near3; vec3 sn=mix(vec3(.66,.70,.77),vec3(.74,.765,.80),drift)*(.93+.09*n3.g*near2)*(1.-tr*.10); base=mix(base,vec3(.115,.10,.082)*(.7+.6*n2.b),bt*near3*.85*ws); vec3 under=mix(base,vec3(dot(base,vec3(.33)))*vec3(1.05,.95,.82),.6*ws); base=mix(under,sn,k); dn=mix(dn,(n1.rg-.5)*.22*near2+(n3.rg-.5)*.26*near3,k); rough=mix(rough,.55,k); ao=mix(ao,1.,k*.5); }
   vec3 nrm=rnm(nt,dn*.55); float shC=cloudShade(vP,uSunDir), shA=acShadow(vP), sunUp=smoothstep(-.02,.06,dot(up,uSunDir));
   vec3 L=vec3(dot(uSunDir,E),dot(uSunDir,N0),dot(uSunDir,up)); float ndl=max(0.,dot(nrm,L)); vec3 sun=uSunC*shC*shA*sunUp;
   vec3 W=normalize(E*nrm.x+N0*nrm.y+up*nrm.z);
@@ -67,6 +71,7 @@ void main(){
     vec3 H=normalize(L+vt); float nh=max(1e-3,H.z); vec2 hs=H.xy/nh-vec2(-s.x,s.y); float D=exp(-dot(hs,hs)/(2.*var))/(2.*PI*var*pow(nh,4.)); float F=.02+.98*pow(1.-max(0.,dot(H,L)),5.); float gl=D*F/(4.*max(.06,vt.z)*1.0);
     float depthTint=smoothstep(.3,1.,cv.b); vec3 deep=mix(vec3(.020,.045,.042),vec3(.006,.022,.034),depthTint); vec3 wc=mix(deep,c*.9,.45*(1.-depthTint*.6)); float inl=uHi*(1.-uSea); float foam=(1.-inl)*max(0.,a.a*.5+.5)*max(0.,b.a*.5+.5)*smoothstep(.9,1.7,wnd)*lod1; float shore=(1.-smoothstep(.45,.85,nm.b))*(1.-uSea)*near2*n3.r;
     vec3 wl=wc*(sun*max(0.,L.z)/PI*1.2+uAmb*1.1)+min(gl,40.)*sun*max(0.,L.z)*.5+(foam*.5+shore*.35)*(sun*max(0.,L.z)/PI+uAmb)*.7;
+    if(ws>.001&&uSea<.5){ float ice=ws*smoothstep(.50,.60,n1.r*.55+n2.r*.35+(1.-depthTint)*.16)*(1.-smoothstep(.62,.95,depthTint)*.75); vec3 ic=mix(vec3(.30,.36,.40),vec3(.60,.64,.69),smoothstep(.45,.62,n2.g)); wl=mix(wl,ic*(sun*max(0.,L.z)/PI+uAmb),ice*.85); wn=normalize(mix(wn,vec3(0.,0.,1.),ice)); var=mix(var,.03,ice); foam=mix(foam,1.,ice*.75); }
     vec3 Wn=normalize(E*wn.x+N0*wn.y+up*wn.z); lit=mix(lit,wl,water); g=mix(g,vec4(octE(Wn),1.-foam*.7,sqrt(var)*2.2),step(.5,water)); }
   if(uNight>.01){ vec4 l=texture(tLights,at(uF1)); float pt=mix(.055,l.r*1.7,1.-smoothstep(4000.,30000.,dist)); vec3 lc=mix(vec3(1.,.50,.14),vec3(.85,.95,1.),step(.86,l.g)*.6); float k=ntl*ntl*1.2+ntl*.12+bt*.10; lit+=lc*pt*k*uNight*1.6*(1.-water); }
   oCol=vec4(lit,1.); oG=g;
@@ -84,7 +89,7 @@ export class Terrain {
     this.r = renderer; this.scene = scene; this.group = new T.Group(); scene.add(this.group); this.idx = gridIndex(); this.uv = gridUv(); this.nodes = new Map(); this.tex = new Map(); this.inflight = 0; this.maxZ = opt.maxZ || 15; this.detail = 2.1; this.frame = 0; this.drawn = []; this.onLeaf = null; this.onDrop = null; this.queue = []; this.pending = 0;
     const tx = () => ({ value: null }), v3 = () => ({ value: new T.Vector3() });
     this.local = { tNrm: tx(), tCol: tx(), tCov: tx(), tNtl: tx(), uTC: v3(), uTV: v3(), uF0: v3(), uF1: v3(), uF2: v3(), uF3: v3(), uF4: v3(), uF5: v3(), uSea: { value: 0 }, uCosL: { value: 1 }, uFarm: { value: 0 }, uHi: { value: 0 }, uSnow: { value: 4150 } };
-    this.u = { ...shared, ...this.local, tNoise: tx(), tField: tx(), tCity: tx(), tCanopy: tx(), tLights: tx(), tOc0: tx(), tOc1: tx(), tOc2: tx(), uOcS: { value: new T.Vector4(.4, .4, .4, 1) }, uCenter: v3(), uSeason: { value: 0 } };
+    this.u = { ...shared, ...this.local, uApO: { value: new T.Vector3() }, uApF: { value: new T.Vector3() }, uApR: { value: new T.Vector3() }, uApB: { value: new T.Vector4() }, tNoise: tx(), tField: tx(), tCity: tx(), tCanopy: tx(), tLights: tx(), tOc0: tx(), tOc1: tx(), tOc2: tx(), uOcS: { value: new T.Vector4(.4, .4, .4, 1) }, uCenter: v3(), uSeason: { value: 0 } };
     this.mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: this.u });
     this.white = new T.DataTexture(new Uint8Array([20, 40, 50, 255]), 1, 1); this.white.needsUpdate = true; this.zero = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); this.zero.needsUpdate = true;
     this.base = new URL(opt.data || '../../data/world/', import.meta.url).href; const nW = opt.workers || Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];

@@ -6,6 +6,8 @@ import { Pipeline } from './fx/post.js';
 import { Terrain } from './world/terrain.js';
 import { ecef, enu, D2R, clamp, lerp, smooth, R } from './geo.js';
 export const WEATHER = {
+  winter: { cover: .2, base: 4300, top: 6200, density: .8, cirrus: .45, haze: .6, fog: 0, wind: 3, turb: .12, snow: 1 },
+  snowfall: { cover: 1.25, base: 2500, top: 5200, density: 1, cirrus: .5, haze: 7, fog: .12, wind: 5, turb: .3, snow: 1, fall: 1 },
   valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .5, fog: 0, wind: 4, turb: .15 },
   clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, turb: .1 },
   fair: { cover: .34, base: 1300, top: 4200, density: 1, cirrus: .4, haze: 2.4, fog: 0, wind: 6, turb: .25 },
@@ -47,15 +49,15 @@ export class Engine {
   sunFrom(ms) { // low-precision solar ephemeris -> ECEF direction
     const d = ms / 86400000 + 2440587.5 - 2451545, g = (357.529 + .98560028 * d) * D2R, L = 280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g), e = 23.439 * D2R, l = L * D2R; const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l)), gm = (280.46061837 + 360.98564736629 * d) * D2R, o = ra - gm; this.sunDir.set(Math.cos(dec) * Math.cos(o), Math.cos(dec) * Math.sin(o), Math.sin(dec)); return this.sunDir;
   }
-  setWeather(k) { this.wxT = { ...WEATHER[k] }; this.wxName = k; }
+  setWeather(k) { this.wxT = { rain: 0, snow: 0, fall: 0, ...WEATHER[k] }; this.wxName = k; }
   update(dt) {
-    this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5); for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, t[i], k);
+    this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5), win = this.clouds.su.uWin.value; for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, t[i], k);
     const r = Math.hypot(...this.camE), alt = r - R; this.alt = alt; this.up.set(this.camE[0] / r, this.camE[1] / r, this.camE[2] / r); this.sunFrom(this.date); const mu = this.sunDir.dot(this.up); this.mu = mu;
     this.clouds.setCamera(this.camE, this.up, alt, w, dt); this.atm.update(dt, alt, this.up, this.sunDir, w.haze);
-    const night = smooth(.02, -.12, mu); this.night = night; const amb = this.atm.ambient, s = this.shared; const moon = night * .0022; s.uAmb.value.setRGB(amb.r + moon * .7, amb.g + moon * .85, amb.b + moon * 1.2); s.uSunC.value.copy(this.atm.sunCol); s.uTime.value = this.time; s.uNight.value = smooth(.06, -.06, mu); s.uWind.value = clamp(.45 + w.wind / 12, .4, 1.7);
+    this.veil = 1 - .93 * smooth(.85, 1.15, w.cover) * smooth(w.top, w.base, alt); const night = smooth(.02, -.12, mu); this.night = night; const amb = this.atm.ambient, s = this.shared; const moon = night * .0022; s.uAmb.value.setRGB(amb.r + moon * .7, amb.g + moon * .85, amb.b + moon * 1.2); s.uSunC.value.copy(this.atm.sunCol); if (this.veil < .99) { const a = s.uAmb.value, l = (a.r + a.g + a.b) / 3 * 1.1, q = (1 - this.veil) * .8; a.r = lerp(a.r, l, q); a.g = lerp(a.g, l, q); a.b = lerp(a.b, l * 1.03, q); } if (win > 0) { const k = .075 * win * Math.max(0, mu) * (.35 + .65 * this.veil), c = s.uSunC.value; s.uAmb.value.r += c.r * k; s.uAmb.value.g += c.g * k; s.uAmb.value.b += c.b * k; } /* light thrown back up by the snow */ s.uTime.value = this.time; s.uNight.value = smooth(.06, -.06, mu); s.uWind.value = clamp(.45 + w.wind / 12, .4, 1.7);
     for (const u of [this.pipe.u, this.clouds.u]) { u.uAmb.value.copy(s.uAmb.value); u.uSunC.value.copy(s.uSunC.value); } this.pipe.u.uStars.value = night; this.pipe.u.uMoonI.value = night; this.clouds.u.uGndGlow.value.setRGB(.004 * night, .0025 * night, .001 * night);
     const lum = (s.uAmb.value.r + s.uAmb.value.g + s.uAmb.value.b) / 3 + (s.uSunC.value.r + s.uSunC.value.g * 2) / 3 * .045; const ex = clamp(1.15 / Math.pow(lum + .0025, .80), .5, 30); this.exposure += (ex * (this.ev || 1) - this.exposure) * (this.time < 2 ? 1 : 1 - Math.exp(-dt * 1.5));
-    this.sun.color.copy(s.uSunC.value); this.sun.intensity = 1; const g = this.envU.uGnd.value; g.setRGB(.09 * (s.uSunC.value.r * Math.max(0, mu) / Math.PI + s.uAmb.value.r), .085 * (s.uSunC.value.g * Math.max(0, mu) / Math.PI + s.uAmb.value.g), .07 * (s.uSunC.value.b * Math.max(0, mu) / Math.PI + s.uAmb.value.b)); this.hemi.intensity = 0;
+    this.sun.color.copy(s.uSunC.value); this.sun.intensity = this.veil; const g = this.envU.uGnd.value; g.setRGB(lerp(.09, .5, win) * (s.uSunC.value.r * Math.max(0, mu) / Math.PI + s.uAmb.value.r), lerp(.085, .5, win) * (s.uSunC.value.g * Math.max(0, mu) / Math.PI + s.uAmb.value.g), lerp(.07, .52, win) * (s.uSunC.value.b * Math.max(0, mu) / Math.PI + s.uAmb.value.b)); this.hemi.intensity = 0;
     if ((this.envT -= dt) <= 0) { this.envT = 3; const n = this.pm.fromScene(this.envScene, 0, .1, 20); if (this.envRT) this.envRT.dispose(); this.envRT = n; this.scene.environment = n.texture; this.envTex = n.texture; }
   }
   /** cam pose already set: this.camE (double ECEF) and this.cam.quaternion; anchor = camera-relative shadow centre */

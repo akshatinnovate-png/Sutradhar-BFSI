@@ -20,9 +20,9 @@ export class Voice {
   crew(t) { this.cap('First officer', t); this.ct = 2.6; this.snd.say(t); }
   tower(who, t, d = 0) { this.q.push([this.t + d, who, t]); }
   hush() { this.a.stop(); this.q = []; try { speechSynthesis.cancel(); } catch { } }
-  begin(trip, role, gnd, from) {
+  begin(trip, role, gnd, from, w = {}) {
     this.hush(); this.trip = trip; this.role = role; this.d = {}; this.seen.clear(); this.t = 0; const S = from.c + ' Tower', r = trip?.name;
-    if (gnd) { if (role === 'seat') { this.pa('welcome'); this.pa('safety'); } this.tower('Allied 445', `${S}, Allied 445, ready for departure.`, 1); this.tower(S, `Allied 445, ${from.i === 'VISR' ? 'wind calm, visibility ten kilometres, ' : ''}cleared for take-off.`, 5); this.tower('Allied 445', 'Cleared for take-off, Allied 445.', 9); } else { this.tower(S, `Allied 445, ${from.c} Tower, radar contact. ${r ? 'Proceed to ' + r + '.' : ''}`, 1.5); this.tower('Allied 445', 'Roger, Allied 445.', 5.5); if (role === 'seat') this.pa('climb', { alt: Math.round((trip?.alt || 9000) / 500) * 500 }); }
+    if (gnd) { if (role === 'seat') { this.pa('welcome'); this.pa('safety'); } const SR = from.i === 'VISR', st = !SR ? '' : w.fall ? 'light snow, visibility four kilometres, runway cleared and wet, ' : w.snow ? 'wind calm, runway cleared, snow banks both sides, braking action good, ' : 'wind calm, visibility ten kilometres, '; if (w.gate) { this.tower('Allied 445', `${S}, Allied 445 at the terminal, ready to taxi.`, 1); this.tower(S, `Allied 445, ${st}taxi to the runway, cleared for take-off when lined up.`, 5); this.tower('Allied 445', 'Taxi and cleared for take-off, Allied 445.', 12); } else { this.tower('Allied 445', `${S}, Allied 445, ready for departure.`, 1); this.tower(S, `Allied 445, ${st}cleared for take-off.`, 5); this.tower('Allied 445', 'Cleared for take-off, Allied 445.', st.length > 50 ? 12 : 9); } } else { this.tower(S, `Allied 445, ${from.c} Tower, radar contact. ${r ? 'Proceed to ' + r + '.' : ''}`, 1.5); this.tower('Allied 445', 'Roger, Allied 445.', 5.5); if (role === 'seat') this.pa('climb', { alt: Math.round((trip?.alt || 9000) / 500) * 500 }); }
   }
   once(k) { return this.d[k] ? false : (this.d[k] = 1); }
   tick(dt, f, x) {
