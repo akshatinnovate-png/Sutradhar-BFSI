@@ -7,7 +7,7 @@ import { Talk, tone, first } from './talk.js';
 import { Held } from './print.js';
 import { Service } from './service.js';
 const $ = id => document.getElementById(id), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), OFF = [0, -99, 0], FLOOR = -.54, hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }, pick = L => L[Math.random() * L.length | 0];
-const FEM = new Set(['woman', 'girl', 'hostess', 'hostess2']), LET = 'ABCDEFGHJ';
+const FEM = new Set(['woman', 'girl', 'hostess', 'hostess2', 'aunty', 'granny', 'lady', 'miss', 'beti']), LET = 'ABCDEFGHJ';
 /** sounds of the cabin, made on the spot */
 export class Tones {
   constructor(ctx) { this.x = ctx; }
@@ -28,7 +28,7 @@ export class Life {
   constructor(o) {
     Object.assign(this, o); this.kit = this.K.kit; this.strap = this.kit.strap = new Strap(this.kit); this.strap.onClick = () => this.tn.buckle(); this.tn = new Tones(() => this.snd.off ? [] : this.snd.ctx()); this.pax = []; this.f = {}; this.t = 0; this.crew = null; this.crowd = null; this.on = false; this.ph = 'gate';
     this.pa = new Address({ cap: (w, t, g) => this.caption(w, t, g), chime: k => this.aboard() && (k === 'belt' ? this.tn.belt() : this.tn.pa()), mute: () => this.snd.off || !this.aboard(), act: (n, k, g) => this.crew?.demo(n, k, g) }); this.talk = new Talk({ ctx: () => this.now() }); this.held = new Held(this.K, this); this.wasBelt = true; this.ui(); this.things();
-    fetch(new URL('../../data/roster.json', import.meta.url)).then(r => r.json()).then(R => { this.R = R; this.begin(); }).catch(e => console.warn('roster', e));
+    fetch(new URL('../../data/cast.json', import.meta.url)).then(r => r.json()).then(R => { this.R = R; this.begin(); }).catch(e => console.warn('roster', e));
   }
   // ---------------------------------------------------------------- people in the seats
   /** the people library has arrived */
@@ -45,7 +45,7 @@ export class Life {
   }
   sit(d, q) {
     const fc = q.c === 'FC', a = this.crowd.add(d, 26.95 - q.s + (fc ? .035 : .025) + (d.kid ? .06 : 0), FLOOR + (fc ? .022 : 0), q.z, 0); if (!a) return null; a.q = q; a.at = [a.x, a.y, a.z]; a.belted = true; this.kit.setBelt(q, d.kid === 2 ? 'open' : 'lap'); a.mood = Math.random() * 20; a.act = null; this.crowd.pose(a, Math.random() < .3 ? 'arms' : 'lap', 9);
-    if (d.baby) { a.babe = this.crowd.add({ m: 'youth', c: [pick(['#f2e8d0', '#e8b8c0', '#b8d0e4', '#f0d878']), '#efe9dc', '#ddd'], sk: d.sk, hr: '#1a1210', z: .36, kid: 2, head: 1.7 }, a.x + .20, a.y + .355, a.z + .02, 0); if (a.babe) { a.babe.babe = true; this.crowd.pose(a, 'lap', 9); a.hold = true; } } return a;
+    if (d.baby) { a.babe = this.crowd.add({ m: 'boy', c: [pick(['#f2e8d0', '#e8b8c0', '#b8d0e4', '#f0d878']), '#efe9dc', '#ddd'], sk: d.sk, hr: '#1a1210', z: .36, kid: 2, head: 1.4, nb: 1 }, a.x + .20, a.y + .355, a.z + .02, 0); if (a.babe) { a.babe.babe = true; this.crowd.pose(a, 'lap', 9); a.hold = true; } } return a;
   }
   who(q) { return q.pax; }
   // ---------------------------------------------------------------- the flight as the cabin knows it

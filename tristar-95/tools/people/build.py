@@ -95,10 +95,28 @@ def ring(c,r,ax,n=16,e=1.):
 def skinw(P,tree,src,k=4):
     d,i=tree.query(P,k=k); w=1/(d+.02); w/=w.sum(1,keepdims=True); return (src[i]*w[...,None]).sum(1)
 def one(n,b): w=np.zeros((n,len(B))); w[:,BI[b]]=1; return w
-SLOT={n:i for i,n in enumerate(['shirt','trouser','shoe','tie','gold','belt','collar','jacket','vest','sari','blouse','lace','button','badge','white','metal','flower','sole','mark'])}
+SLOT={n:i for i,n in enumerate(['shirt','trouser','shoe','tie','gold','belt','collar','jacket','vest','sari','blouse','lace','button','badge','white','metal','flower','sole','mark','specs'])}
 # ---------------------------------------------------------------- one person
+def relax(V):
+    "fingers at rest lie together and a little bent, not spread like a star"
+    V=V.copy(); jt=lambda n: V0J(V,n)
+    for s in 'LR':
+        hd={j:[jt(f'finger{j}-{k}.{s}') for k in(1,2,3)] for j in(2,3,4,5)}; tip={j:hd[j][2]+(hd[j][2]-hd[j][1]) for j in hd}; dm=nrm(tip[3]-hd[3][0]); pal=nrm(np.cross(dm,hd[2][0]-hd[5][0])); lat=np.cross(pal,dm)
+        for j in(2,3,4,5):
+            w=np.zeros(len(V)); 
+            for n,L in wj.items():
+                if n.startswith(f'finger{j}-') and n.endswith('.'+s):
+                    for i,q in L: w[i]+=q
+            d=nrm(tip[j]-hd[j][0]); a=np.arctan2(d@lat,d@dm); t=-a*.80; o=hd[j][0]; r=V-o; c,si=np.cos(t),np.sin(t); x,y_,z_=r@dm,r@lat,r@pal; Rr=(c*x-si*y_)[:,None]*dm+(si*x+c*y_)[:,None]*lat+z_[:,None]*pal; V=V+(Rr-r)*np.clip(w,0,1)[:,None]
+            # the joint helpers move with their finger, so that the bones stay inside it
+            for k in(1,2,3):
+                ids=rig['joints'][rig['bones'][f'finger{j}-{k}.{s}']['head']]; 
+                if k>1: V[ids]=V[ids].mean(0)+(rot1(V[ids].mean(0)-o,dm,lat,pal,t)+o-V[ids].mean(0))*1.
+    return V
+def rot1(r,dm,lat,pal,t): c,si=np.cos(t),np.sin(t); x,y_,z_=r@dm,r@lat,r@pal; return (c*x-si*y_)*dm+(si*x+c*y_)*lat+z_*pal
+def V0J(V,n): return V[rig['joints'][rig['bones'][n]['head']]].mean(0)
 def person(name,sex,mix,outfit,hair,scale=1.):
-    V=morph(V0,mix); lo=V[:13380,1].min(); J={b:V[rig['joints'][rig['bones'][SRC[b]]['head']]].mean(0) for b in B}; body=np.arange(13380); bq=F[BODY]; bn=vnorm(V,F[BODY]); tree=cKDTree(V[:13380]); btree=tree
+    V=relax(morph(V0,mix)); lo=V[:13380,1].min(); J={b:V[rig['joints'][rig['bones'][SRC[b]]['head']]].mean(0) for b in B}; body=np.arange(13380); bq=F[BODY]; bn=vnorm(V,F[BODY]); tree=cKDTree(V[:13380]); btree=tree
     parts={'skin':Mesh(),'cloth':Mesh(),'sari':Mesh()}; C=parts['cloth']; neckY=J['neck'][1]; female=sex=='female'
     dom=W.argmax(1); inb=lambda *n: np.isin(dom,[BI[x] for x in n]); LR=lambda *n:[x+s for x in n for s in 'LR']
     armw=W[:,[BI[x] for x in LR('uarm','farm','ftw','hand','th1','th2','in1','in2','fi1','fi2')]].sum(1); legw=W[:,[BI[x] for x in LR('thigh','shin','foot','toe')]].sum(1); head=inb('head','jaw','eyeL','eyeR','lidL','lidR','neck'); hands=inb(*LR('hand','th1','th2','in1','in2','fi1','fi2'))
@@ -117,10 +135,12 @@ def person(name,sex,mix,outfit,hair,scale=1.):
         ax=b-a; L=ax@ax; t=np.clip(((P-a)@ax)/L,0,1.3); c=a+t[:,None]*ax; r=P-c; l=np.linalg.norm(r,axis=1); nl=np.maximum(l*grow+add,rmin(t)); return np.where(sel[:,None],c+r/np.maximum(l,1e-6)[:,None]*nl[:,None],P)
     waist=J['spA'][1]-(-.10 if female else .20); hipY=J['thighL'][1]; ank=J['footL'][1]
     def trousers(slot,loose=0.):
-        sel=(TP[:,1]<waist+.5)&(TP[:,1]>ank-.35); P,q,w=shell(sel,.10,6)
+        sel=(TP[:,1]<waist+.5)&(TP[:,1]>ank-.35)&(tarm<.3); P,q,w=shell(sel,.10,6)
         for s in 'LR':
             g=P[:,0]>0 if s=='L' else P[:,0]<=0; h,k,f=J['thigh'+s],J['shin'+s],J['foot'+s]; low=P[:,1]<k[1]; P=radial(P,h,k,1.02,.05,lambda t:.40+.26*np.clip(t*1.4,0,1)+loose,g&~low&(P[:,1]<hipY-.9)); P=radial(P,k,f,1.02,.03,lambda t:.68-.04*t+loose,g&low)
         P=laplace(P,q,5,.5,pin=border(q,len(P))); P[:,1]=np.where(P[:,1]<ank+.25,P[:,1]-.42*ss(ank+.25,ank-.35,P[:,1]),P[:,1]); P,q,w=subdiv(P,q,w); n=vnorm(P,q); kn=np.exp(-((P[:,1]-J['shinL'][1])/.55)**2)+.8*np.exp(-((P[:,1]-hipY+.3)/.5)**2)+1.1*np.exp(-((P[:,1]-ank-.35)/.5)**2); P=P+n*(noise(P*[1,2.2,1],5.2,3)*.030*kn+noise(P*[1,.6,1],3,4)*.012)[:,None]
+        bo=(border(q,len(P))>.5)&(P[:,1]<ank+.8)
+        for g in (P[:,0]>0,P[:,0]<=0): e=bo&g; P[e,1]=np.median(P[e,1])+.05*(P[e,2]-P[e,2].mean())
         for s in 'LR': # pressed crease down the front
             k=J['shin'+s]; g=(P[:,0]>0) if s=='L' else (P[:,0]<=0); cx=np.interp(P[:,1],[ank,k[1],hipY],[J['foot'+s][0],k[0],J['thigh'+s][0]]); P[:,2]+=np.where(g&(n[:,2]>.2),.055*np.exp(-((P[:,0]-cx)/.075)**2)*ss(hipY,hipY-1.2,P[:,1]),0)
         C.add(P,q,w,None,SLOT[slot]); return P,q
@@ -135,7 +155,12 @@ def person(name,sex,mix,outfit,hair,scale=1.):
         for s in 'LR': k+=np.exp(-(np.linalg.norm(P-J['farm'+s],axis=1)/.85)**2)*1.2+np.exp(-(np.linalg.norm(P-(J['uarm'+s]+[-.35 if s=='L' else .35,-.6,0]),axis=1)/.8)**2)
         k+=.8*np.exp(-((P[:,1]-bottom)/.7)**2)*(am<.4)+.18; P=P+n*(noise(P*[1.3,1.9,1.3],4.6,9)*.034*k*fold)[:,None]
         if open_v is not None: c=P[q].mean(1); q=q[~((np.abs(c[:,0])<open_v(c[:,1]))&(c[:,2]>0))]; ui,q=compact(q); P=P[ui]; w=w[ui]
+        bo=border(q,len(P))>.5; e=bo&(am2(w)<.3)&(P[:,1]<bottom+.7); P[e,1]=np.median(P[e,1]) if e.any() else 0
+        if sleeve>1:
+            for s in 'LR': a,b=J['farm'+s],J['hand'+s]; t=((P-a)@(b-a))/((b-a)@(b-a)); e=bo&(am2(w)>.6)&((P[:,0]>0)==(s=='L'))&(t>.3); P[e]+=(np.median(t[e])-t[e])[:,None]*(b-a) if e.any() else 0
+        if open_v is not None: x0=open_v(P[:,1]); e=bo&(P[:,2]>.2)&(np.abs(P[:,0])<x0+.30)&(am2(w)<.3)&(P[:,1]>bottom+.75)&(x0>.0); P[e,0]=np.where(P[e,0]>=0,1,-1)*x0[e]
         C.add(P,q,w,None,SLOT[slot]); return P,q,w
+    am2=lambda w:w[:,[BI[x] for x in LR('uarm','farm','ftw','hand')]].sum(1)
     ctree=lambda P,w: (cKDTree(P),w)
     def on_front(P,q,y,x=0.,off=.03,sg=1):
         h=ray(P,q,np.array([x,y,J['chest'][2]]),np.array([0,0,1.*sg])); return (h[0]+[0,0,off*sg]) if h else np.array([x,y,1.2*sg])
@@ -208,7 +233,7 @@ def person(name,sex,mix,outfit,hair,scale=1.):
         return R,ysk,a,z0,bqv
     # ---- outfits
     if outfit in('captain','officer','engineer','casual'):
-        tp,tqd=trousers('trouser'); tt=ctree(tp,skinw(tp,btree,W[:13380])); P,q,w=top('shirt',waist,sleeve=.55 if outfit=='casual' else 1.99,puff=.03); tw=ctree(P,w); belt(P,q,tw,waist-.02); zf,ys=collar('collar',openn=.0 if outfit!='casual' else -.12,gap=.18 if outfit!='casual' else .42); shoes()
+        tp,tqd=trousers('trouser'); tt=ctree(tp,skinw(tp,btree,W[:13380])); P,q,w=top('shirt',waist,sleeve=.55 if outfit=='casual' else 1.99,puff=.03); tw=ctree(P,w); belt(P,q,tw,waist-.02); zf,ys=collar('collar') if outfit!='casual' else collar('collar',h=.28,fall=.34,point=.20,gap=.34,openn=-.05); shoes()
         strip(P,q,np.linspace(ys-.25,waist+.1,16),lambda y:.13,.022,'shirt',tw,nx=4)
         for k in range(6): button(P,q,tw,0,ys-.62-k*(ys-waist-.7)/6.2,.05)
         if outfit!='casual': cuffs(P,q,w,'collar'); tie(P,q,tw,zf,ys,waist); epaulettes(P,q,tw,{'captain':4,'officer':2,'engineer':3}[outfit]); [pocket(P,q,tw,sg*.78,J['chest'][1]+.10) for sg in(-1,1)]
@@ -217,21 +242,24 @@ def person(name,sex,mix,outfit,hair,scale=1.):
             y=J['chest'][1]+.34; strip(P,q,np.array([y-.05,y,y+.05]),lambda t:.36*(1-.3*abs(t-y)/.05),.045,'gold',tw,lambda t:.78,nx=9); button(P,q,tw,.78,y,.09,'badge',.075); strip(P,q,np.array([y-.06,y+.05]),lambda t:.30,.040,'belt',tw,lambda t:-.78)
     elif outfit=='suit':
         trousers('trouser'); P,q,w=top('shirt',waist,gap=.07,sleeve=2.0); tw=ctree(P,w); zf,ys=collar('collar'); tie(P,q,tw,zf,ys,waist); cuffs(P,q,w,'collar'); shoes(); v0,v1=waist+.55,neckY+.3
-        P2,q2,w2=top('jacket',waist-.75,gap=.24,it=12,sleeve=1.95,neck=.02,open_v=lambda y:np.where(y>v0,.02+.62*np.clip((y-v0)/(v1-v0),0,1)**.8,.0),fold=.9); tw2=ctree(P2,w2)
-        ja,jb=waist+.30,waist-1.50; JR,jy,aa,jz,_=wrapR(ja,jb,12,64); t=(ja-jy)/(ja-jb); JR=np.maximum(JR,np.maximum.accumulate(JR,0)*.985)+np.interp(t,[0,.3,1],[.16,.27,.34])[:,None]+(.03*t[:,None])*np.sin(aa*7+1)[None]; gP,gq=grid(np.stack([np.sin(aa)[None]*JR,np.repeat(jy[:,None],65,1),jz+np.cos(aa)[None]*JR],2)); gq=gq[~((np.abs(gP[gq].mean(1)[:,0])<.02+.32*np.clip((v0-.75-gP[gq].mean(1)[:,1])/1.2,0,1))&(gP[gq].mean(1)[:,2]>0))]; w=np.zeros((len(gP),len(B))); tt=np.repeat(t,65); lw=.62*ss(.35,1,tt); rs=ss(-.9,.9,gP[:,0]); w[:,BI['thighL']]=lw*rs; w[:,BI['thighR']]=lw*(1-rs); up=ss(.35,0,tt); w[:,BI['spA']]=(1-lw)*up; w[:,BI['root']]=(1-lw)*(1-up); C.add(gP,gq,w,None,SLOT['jacket'])
+        P2,q2,w2=top('jacket',waist+.35,gap=.24,it=12,sleeve=1.95,neck=.02,open_v=lambda y:np.where(y>v0,.02+.62*np.clip((y-v0)/(v1-v0),0,1)**.8,.0),fold=.9); tw2=ctree(P2,w2); hem=border(q2,len(P2))>.5; hem=np.median(P2[hem&(P2[:,1]<waist+.9)&(am2(w2)<.3)][:,1])
+        ja,jb=hem+.02,waist-1.50; JR,jy,aa,jz,_=wrapR(ja,jb,12,64); t=(ja-jy)/(ja-jb); JR=np.maximum(JR,np.maximum.accumulate(JR,0)*.985)+np.interp(t,[0,.3,1],[.16,.27,.34])[:,None]+(.03*t[:,None])*np.sin(aa*7+1)[None]; o2=lambda a: ray(P2,q2,np.array([0,hem+.06,jz[0,0] if np.ndim(jz) else jz]),np.array([np.sin(a),0,np.cos(a)])); R0=np.array([(lambda h: np.hypot(h[0][0],h[0][2]-(jz[0,0] if np.ndim(jz) else jz)) if h else JR[0].mean())(o2(a)) for a in np.ravel(aa)]); R0=np.convolve(np.r_[R0[-4:-1],R0,R0[1:4]],[.1,.2,.4,.2,.1],'same')[3:-3]+.012; JR=R0[None]+(np.maximum(JR,R0[None])-R0[None])*ss(0,.30,t)[:,None]
+        gP,gq=grid(np.stack([np.sin(aa)[None]*JR,np.repeat(jy[:,None],65,1),jz+np.cos(aa)[None]*JR],2)); op=lambda y:.02+.32*np.clip((v0-.75-y)/1.2,0,1); gq=gq[~((np.abs(gP[gq].mean(1)[:,0])<.02+.32*np.clip((v0-.75-gP[gq].mean(1)[:,1])/1.2,0,1))&(gP[gq].mean(1)[:,2]>0))]; w=np.zeros((len(gP),len(B))); tt=np.repeat(t,65); lw=.62*ss(.35,1,tt); rs=ss(-.9,.9,gP[:,0]); w[:,BI['thighL']]=lw*rs; w[:,BI['thighR']]=lw*(1-rs); fr=(border(gq,len(gP))>.5)&(gP[:,2]>.2)&(np.abs(gP[:,0])<op(gP[:,1])+.35); gP[fr,0]=np.where(gP[fr,0]>=0,1,-1)*op(gP[fr,1]); tw3=(cKDTree(gP),w); J3=(gP,gq); up=ss(.35,0,tt); w[:,BI['spA']]=(1-lw)*up; w[:,BI['root']]=(1-lw)*(1-up); C.add(gP,gq,w,None,SLOT['jacket'])
         for sg in(-1,1):
             ys2=np.linspace(neckY-.05,v0-.02,16); edge=lambda y:.02+.62*np.clip((y-v0)/(v1-v0),0,1)**.8; L=[]
             for y in ys2:
                 t=(ys2[0]-y)/(ys2[0]-ys2[-1]); wd=.52*np.interp(t,[0,.24,.26,.34,1],[.62,.86,.60,1,.05]); L.append([on_front(P2,q2,y,sg*(edge(y)+wd*k),.045+.03*(1-k)) for k in np.linspace(0,1,5)])
-            L=np.array(L); gP,gq=grid(L); C.add(gP,gq if sg>0 else gq[:,::-1],skinw(gP,*tw2),None,SLOT['vest'])
-        for k in range(2): button(P2,q2,tw2,.03,v0-.12-k*.62,.075,'gold')
-        for sg in(-1,1): strip(P2,q2,np.linspace(waist-.62,waist-.80,3),lambda t:.46,.05,'jacket',tw2,lambda t:sg*.92)
+            L=np.array(L)
+            for _ in range(4): L[1:-1,:,2]=np.maximum(L[1:-1,:,2]*.4+.3*(L[:-2,:,2]+L[2:,:,2]),L[1:-1,:,2]-.01)
+            L[:,:,2]+=.03; gP,gq=grid(L); C.add(gP,gq if sg>0 else gq[:,::-1],skinw(gP,*tw2),None,SLOT['vest'])
+        for k in range(2): button(P2,q2,tw2,.03,v0-.10-k*.36,.075,'gold')
+        for sg in(-1,1): strip(*J3,np.linspace(waist-.62,waist-.80,3),lambda t:.46,.05,'jacket',tw3,lambda t:sg*.92)
         strip(P2,q2,np.linspace(J['chest'][1]+.12,J['chest'][1]+.02,3),lambda t:.30,.05,'jacket',tw2,lambda t:.86); button(P2,q2,tw2,-.70,J['chest'][1]+.22,.085,'badge')
     if outfit in('sari','kurta'):
         sq=F[SK]; sv,sq=compact(sq); P=laplace(V[sv],sq,4); w=W[sv].copy()
         if outfit=='sari':
             P,q,bw=top('blouse',J['spB'][1]+.35,gap=.07,it=5,sleeve=.52,neck=-.30,fold=.45); shoes(heel=.3); ytop=P[:,1].max()
-        else: trousers('trouser',.03); shoes(); P0,q,bw=top('shirt',J['root'][1]+.2,gap=.16,it=12,sleeve=1.93,fold=1.1,neck=.12); collar('collar',h=.36,fall=.05,point=0,gap=.10); strip(P0,q,np.linspace(neckY+.1,J['spB'][1]+.6,9),lambda y:.13,.03,'collar',ctree(P0,bw),nx=4); [button(P0,q,ctree(P0,bw),0,neckY-.25-k*.5,.05,'gold') for k in range(4)]
+        else: trousers('trouser',.03); shoes(); P0,q,bw=top('shirt',J['root'][1]+.2,gap=.16,it=12,sleeve=1.93,fold=1.1,neck=.12); collar('collar',h=.26,fall=.05,point=0,gap=.10,stand=.02); strip(P0,q,np.linspace(neckY+.1,J['spB'][1]+.6,9),lambda y:.13,.03,'collar',ctree(P0,bw),nx=4); [button(P0,q,ctree(P0,bw),0,neckY-.25-k*.5,.05,'gold') for k in range(4)]
         # full skirt as a clean cylinder of revolution fitted around hips and legs
         SP=V[sv]; ny=34 if outfit=='sari' else 20; na=96; y0=J['spA'][1]+.42 if outfit=='sari' else J['root'][1]+.9; y1=lo+.12 if outfit=='sari' else J['shinL'][1]-.2; R,ysk,a,z0,bqv=wrapR(y0,y1,ny,na)
         hip=R.max(0); s=(y0-ysk)/(y0-y1); R=np.maximum(R,np.maximum.accumulate(R,0)*np.where(s>.0,.97,1)[:,None])+.14+(.10*s[:,None] if outfit=='sari' else .25*s[:,None]); th=np.minimum(a,2*np.pi-a)
@@ -361,13 +389,14 @@ def lod(parts,occ,budget={'skin':1500,'cloth':1700,'sari':1500,'hair':420,'bun':
     import fast_simplification as fs; L=Mesh(); O=[]; DN=[]
     for k,b in budget.items():
         if k not in parts or not parts[k].n: continue
-        m=parts[k];P=np.concatenate(m.P);Q=np.concatenate(m.Q);w=np.concatenate(m.W);uv=np.concatenate(m.U);S=np.concatenate(m.S);N=getattr(m,'norm',None);N=vnorm(P,Q) if N is None else N; dn=getattr(m,'dens',np.ones(len(P)))
+        m=parts[k];P=np.concatenate(m.P);Q=np.concatenate(m.Q);w=np.concatenate(m.W);uv=np.concatenate(m.U);S=np.concatenate(m.S);N=getattr(m,'norm',None);N=vnorm(P,Q) if N is None else N; dn=getattr(m,'dens0',getattr(m,'dens',np.ones(len(P))))
         if k in('hair','beard'): Q=Q[dn[Q].max(1)>.45]; P=P+N*(.085 if k=='hair' else .025)
         T=np.concatenate([Q[:,[0,1,2]],Q[:,[0,2,3]]]); 
-        if k=='cloth': T=T[~np.isin(S[T[:,0]],[SLOT[x] for x in('button','badge','sole','metal','belt','gold')])]
+        if k=='cloth': T=T[~np.isin(S[T[:,0]],[SLOT[x] for x in('button','badge','sole','metal','gold')])]
         q=np.round(P,3); _,fi,iv=np.unique(q,axis=0,return_index=True,return_inverse=True); PW=P[fi]; TW=iv.reshape(-1)[T]; TW=TW[(TW[:,0]!=TW[:,1])&(TW[:,1]!=TW[:,2])&(TW[:,0]!=TW[:,2])]; r=1-b/len(TW)
         if r>0: PW,TW=fs.simplify(PW.astype('f4'),TW.astype('i4'),target_reduction=float(r),agg=4)
-        _,i=cKDTree(P).query(PW); nn=np.zeros_like(PW,float); fn=np.cross(PW[TW[:,1]]-PW[TW[:,0]],PW[TW[:,2]]-PW[TW[:,0]]); [np.add.at(nn,TW[:,j],fn) for j in range(3)]; g={'skin':40,'hair':41,'bun':41,'beard':42,'eye':43}.get(k); L.norms=getattr(L,'norms',[])+[N[i]]; L.add(PW,np.stack([TW[:,0],TW[:,1],TW[:,2],TW[:,2]],1),w[i],uv[i],S[i] if g is None else g); O.append(occ[k][i]); DN.append(dn[i])
+        us,TW=np.unique(TW,return_inverse=True); PW=PW[us]; TW=TW.reshape(-1,3)
+        ok=np.where(~np.isin(S,[SLOT[x] for x in('button','badge','sole','metal','gold','specs')]))[0] if k=='cloth' else np.where(occ[k][:,0]>.24)[0] if k=='skin' else np.arange(len(P)); i=ok[cKDTree(P[ok]).query(PW)[1]]; nn=np.zeros_like(PW,float); fn=np.cross(PW[TW[:,1]]-PW[TW[:,0]],PW[TW[:,2]]-PW[TW[:,0]]); [np.add.at(nn,TW[:,j],fn) for j in range(3)]; g={'skin':40,'hair':41,'bun':41,'beard':42,'eye':43}.get(k); L.norms=getattr(L,'norms',[])+[N[i]]; L.add(PW,np.stack([TW[:,0],TW[:,1],TW[:,2],TW[:,2]],1),w[i],uv[i],S[i] if g is None else g); O.append(np.maximum(occ[k][i],.6 if k=='cloth' else 0)); DN.append(dn[i])
     L.norm=np.concatenate(L.norms); L.occ=np.concatenate(O); L.dens=np.concatenate(DN); return L
 IND={'caucasian':.60,'asian':.18,'african':.22}; IN2={'caucasian':.72,'asian':.12,'african':.16}; IN3={'caucasian':.50,'asian':.32,'african':.18}
 def det(**k): return [(n.replace('__','/').replace('_','-'),w) for n,w in k.items()]

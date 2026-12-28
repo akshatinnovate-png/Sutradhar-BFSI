@@ -60,6 +60,8 @@ export class Engine {
     this.sun.color.copy(s.uSunC.value); this.sun.intensity = this.veil; const g = this.envU.uGnd.value; g.setRGB(lerp(.09, .5, win) * (s.uSunC.value.r * Math.max(0, mu) / Math.PI + s.uAmb.value.r), lerp(.085, .5, win) * (s.uSunC.value.g * Math.max(0, mu) / Math.PI + s.uAmb.value.g), lerp(.07, .52, win) * (s.uSunC.value.b * Math.max(0, mu) / Math.PI + s.uAmb.value.b)); this.hemi.intensity = 0;
     if ((this.envT -= dt) <= 0) { this.envT = 3; const n = this.pm.fromScene(this.envScene, 0, .1, 20); if (this.envRT) this.envRT.dispose(); this.envRT = n; this.scene.environment = n.texture; this.envTex = n.texture; }
   }
+  /** Compiles every shader one frame needs, all at once and without freezing the page: the frame is walked through, but each render only asks for its programs. */
+  warm(frame, progress) { const r = this.r, real = r.render, L = []; let n = 0; r.render = (s, c) => { L.push(r.compileAsync(s, c).then(() => progress?.(++n / L.length), q => console.warn('compile', q.message))); }; try { frame(); } finally { r.render = real; } return Promise.race([Promise.all(L), new Promise(f => setTimeout(f, 120000))]); }
   /** cam pose already set: this.camE (double ECEF) and this.cam.quaternion; anchor = camera-relative shadow centre */
   draw(cockpit, ccam) {
     const c = this.cam; c.position.set(0, 0, 0); c.updateMatrixWorld(true); this.r.info.reset(); this.terrain.update(this.camE, this.alt);
