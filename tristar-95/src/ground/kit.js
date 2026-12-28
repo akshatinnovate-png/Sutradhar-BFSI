@@ -102,3 +102,5 @@ function netTex() { const c = document.createElement('canvas'); c.width = c.heig
 export function mesh(ink, side = 'std') { const m = new T.Mesh(ink.geo(), kitMat()[side]); m.castShadow = m.receiveShadow = true; m.onBeforeRender = sync; return m; }
 /** inside-the-aircraft lighting needs the airframe matrix of this very frame */
 export const HOST = { ac: null }; export const sync = () => { if (HOST.ac) MAT.U.uAir.value.copy(HOST.ac.g.matrixWorld).invert(); };
+/** where there is no TriStar hold about, push its shadow box out of the world (the India map keeps the camera at the origin) */
+export const noHold = () => { if (!HOST.ac) kitMat().U.uAir.value.makeTranslation(1e5, 1e5, 1e5); };
