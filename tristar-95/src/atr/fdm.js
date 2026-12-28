@@ -54,7 +54,7 @@ export class FDM {
       dr = clamp(c.yaw + (this.onGround ? 0 : -be * 1.6 - yr * 1.0 + 9.81 / V * Math.sin(this.bank * D2R) * 1.0), -1, 1);
     } else { de = c.pitch; da = c.roll; this.hold.th = this.pitch; this.hold.ph = this.bank; this.hold.gm = undefined; this.stab += c.trim * dt * 1.1; dr = clamp(c.yaw - yr * .8, -1, 1); }
     if (this.ap) { const o = this.ap(dt); if (o) { if (o.pitch != null) this.hold.th = o.pitch; if (o.bank != null) this.hold.ph = o.bank; } }
-    if (q < 500) { const k = q / 500; de *= k; da *= k; } this.stab = clamp(this.stab, -9, 9); this.elev = rate(this.elev, de, 2.4); this.ail = rate(this.ail, da, 2.6); this.rud = rate(this.rud, dr, 1.8);
+    if (q < 500) { const k = q / 500; de *= k; da *= k; } if (c.lock) de = da = 0; this.stab = clamp(this.stab, -9, 9); this.elev = rate(this.elev, de, 2.4); this.ail = rate(this.ail, da, 2.6); this.rud = rate(this.rud, dr, 1.8);
     // --- aerodynamics
     const slip = clamp((Fx > 0 ? Fx : 0) / (Math.max(q, 250) * AC.S), 0, 1.1), pg = 1 / Math.sqrt(1 - Math.min(M, .6) ** 2 * .72), ge = clamp(agl / AC.b, .03, 1), gef = 1 - .55 * Math.exp(-3.8 * ge), dcl = tab(AC.dCL), clm = tab(AC.cls) + .55 * slip, a0 = .36 + (5.35 + 1.0 * slip) * pg * al + (dcl + .30 * slip * (.3 + dcl)) * (1 + .08 * (1 - ge)); const lin = a0; let CL; const kn = clm - .22; if (lin > kn) { const o = lin - kn; CL = o < .44 ? kn + o - o * o / .88 : Math.max(.55, clm - (o - .44) * .62); } else CL = Math.max(lin, -.9);
     this.stall = lin > clm - .17 && !this.onGround; this.lift = lin / clm; const CD = .0288 + .0365 * CL * CL * gef + tab(AC.dCD) + .0165 * this.gear + (M > .54 ? (M - .54) * .5 : 0) + .4 * be * be + (lin > clm ? (lin - clm) * .4 : 0); this.cl = CL; this.cd = CD;

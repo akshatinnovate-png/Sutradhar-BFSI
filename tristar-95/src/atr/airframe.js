@@ -3,23 +3,25 @@ import * as T from '../../lib/three.module.min.js';
 import { Buf, loft, lathe, rod, box, wheel } from '../aircraft/mesh.js';
 import { patch } from '../world/props.js';
 import { A, DIM, S0, Y0, fus, top, bot, wid, angOf, W, wp, foil, chord, FL, finLE, finTE, finT, hinge, HT, NAC, SP, DOOR, WIN, winS, PANE, half } from './shape.js';
-import { body, bodyUV, fin, finUV, wing, cowl, rng, tex, WHITE } from './paint.js';
+import { SkinFit } from './skinfit.js';
+import { fairing, body, bodyUV, fin, finUV, wing, cowl, rng, tex, WHITE } from './paint.js';
+const fuv = p => [(S0 - p[0] - 7) / 8, .5 + (p[1] + Y0) / 4.2];
 const rad = d => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, cl = (v, a, b) => Math.min(b, Math.max(a, v)), mul = (p, k) => p.map(v => v * k), add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]);
 const smo = t => { t = cl(t, 0, 1); return t * t * (3 - 2 * t); };
 export function materials(q = 1) {
   const DS = o => { const m = new T.MeshStandardMaterial(o), a = 1 - angOf(15.3, 1.12) / Math.PI * .5, c = 1 - angOf(15.3, -.70) / Math.PI * .5; m.userData.door = { value: 0 }; const f = s => { s.uniforms.uDoor = m.userData.door; s.fragmentShader = 'uniform float uDoor;\n' + s.fragmentShader.replace('#include <map_fragment>', `if (uDoor > .5 && vMapUv.x > ${(DOOR.pax[0] / DIM.len).toFixed(5)} && vMapUv.x < ${(DOOR.pax[1] / DIM.len).toFixed(5)} && vMapUv.y < ${a.toFixed(5)} && vMapUv.y > ${c.toFixed(5)}) discard;\n#include <map_fragment>`); }; f.key = 'atrdoor'; return patch(m, f); }; const S = o => patch(new T.MeshStandardMaterial(o)), b = body(q), w = wing(q);
   return {
     body: DS({ map: b.map, roughnessMap: b.rough, metalnessMap: b.rough, metalness: 1, roughness: 1, bumpMap: b.bump, bumpScale: 1.1, alphaTest: .5 }), leaf: S({ map: b.map, roughness: .4, side: T.DoubleSide }), fin: S({ map: fin(q), roughness: .34, metalness: .05 }), wing: S({ map: w.map, roughnessMap: w.rough, metalnessMap: w.rough, metalness: 1, roughness: 1, side: T.DoubleSide }),
-    cowl: S({ map: cowl(q), roughness: .38, metalness: .1, side: T.DoubleSide }), white: S({ color: 0xc9c7c0, roughness: .45 }), grey: S({ color: 0x8b8d8c, roughness: .5, metalness: .2 }), dark: S({ color: 0x17181a, roughness: .7 }), black: S({ color: 0x0b0b0c, roughness: .85 }), soot: S({ color: 0x1c1815, roughness: .9, metalness: .3, side: T.DoubleSide }),
+    cowl: S({ map: cowl(q), roughness: .38, metalness: .1, side: T.DoubleSide }), fair: S({ map: fairing(q), roughness: .36 }), white: S({ color: 0xc9c7c0, roughness: .45 }), grey: S({ color: 0x8b8d8c, roughness: .5, metalness: .2 }), dark: S({ color: 0x17181a, roughness: .7 }), black: S({ color: 0x0b0b0c, roughness: .85 }), soot: S({ color: 0x1c1815, roughness: .9, metalness: .3, side: T.DoubleSide }),
     steel: S({ color: 0x9fa4a7, roughness: .28, metalness: .85 }), chrome: S({ color: 0xd9dde0, roughness: .10, metalness: 1 }), tyre: S({ color: 0x18181a, roughness: .92 }), hub: S({ color: 0xb4b6b4, roughness: .45, metalness: .35 }), brake: S({ color: 0x4c4744, roughness: .6, metalness: .5 }), prop: S({ color: 0x232427, roughness: .42, metalness: .1, side: T.DoubleSide }), tip: S({ color: 0xd9d6cc, roughness: .5 }), spin: S({ color: 0x141517, roughness: .25, metalness: .2 }), boot: S({ color: 0x1b1b1d, roughness: .55 }), red: S({ color: 0x8c1c16, roughness: .4 }), wellG: S({ color: 0x8e9a7c, roughness: .8, side: T.DoubleSide }),
-    glass: patch(new T.MeshPhysicalMaterial({ color: 0x9fb2ba, roughness: .04, metalness: 0, transparent: true, opacity: .20, envMapIntensity: 1.4, depthWrite: false, side: T.DoubleSide })), lens: patch(new T.MeshPhysicalMaterial({ color: 0xe8eef0, roughness: .05, transparent: true, opacity: .35, depthWrite: false }))
+    glass: patch(new T.MeshPhysicalMaterial({ color: 0x55666c, roughness: .04, metalness: 0, transparent: true, opacity: .40, envMapIntensity: 1.8, depthWrite: false, side: T.DoubleSide })), lens: patch(new T.MeshPhysicalMaterial({ color: 0xe8eef0, roughness: .05, transparent: true, opacity: .35, depthWrite: false }))
   };
 }
 const M = (B, m, pv) => { const e = new T.Mesh(B.geo(pv), m); e.castShadow = e.receiveShadow = true; if (pv) e.position.set(...pv); return e; };
 export class Airframe {
   constructor(opt = {}) {
     this.m = materials(opt.q || 1); this.g = new T.Group(); this.inner = new T.Group(); this.g.add(this.inner); this.an = {}; this.spin = [0, 0]; this.pitch = [25, 25];
-    this.fuselage(); this.wings(); this.tail(); this.nacelles(); this.gear(); this.lights(); this.detail();
+    this.fuselage(); this.wings(); this.tail(); this.nacelles(); this.gear(); this.lights(); this.detail(); this.fit = new SkinFit(this);
   }
   add(B, m, pv, p = this.g) { const e = M(B, this.m[m] || m, pv); p.add(e); return e; }
   fuselage() {
@@ -57,7 +59,7 @@ export class Airframe {
     }
     this.wing = this.add(B, 'wing'); this.add(LE, 'boot');
     // centre fairing over the cabin roof
-    const C = new Buf(), RC = []; for (let i = 0; i <= 18; i++) { const t = i / 18, s = 8.15 + t * 5.35, k = Math.pow(Math.sin(Math.PI * Math.pow(t, .78)), .55), w = .30 + 1.14 * k, hh = lerp(top(s) - .10, 1.80, k); RC.push(Array.from({ length: 21 }, (_, j) => { const a = -Math.PI / 2 + j / 20 * Math.PI, z = Math.sin(a) * w, y0 = top(s) - .42 * (z / 1.44) ** 2 * 1.3 - .06; return A(s, lerp(y0, hh, Math.pow(Math.cos(a), .42)), z); })); } loft(C, RC, { closed: false, ang: 50, dir: [0, 1, 0] }); this.add(C, 'white');
+    const C = new Buf(), RC = []; for (let i = 0; i <= 18; i++) { const t = i / 18, s = 8.15 + t * 5.35, k = Math.pow(Math.sin(Math.PI * Math.pow(t, .78)), .55), w = .30 + 1.14 * k, hh = lerp(top(s) - .10, 1.80, k); RC.push(Array.from({ length: 21 }, (_, j) => { const a = -Math.PI / 2 + j / 20 * Math.PI, z = Math.sin(a) * w, y0 = top(s) - .42 * (z / 1.44) ** 2 * 1.3 - .06; return A(s, lerp(y0, hh, Math.pow(Math.cos(a), .42)), z); })); } loft(C, RC, { closed: false, ang: 50, dir: [0, 1, 0], uv: fuv }); this.add(C, 'fair');
   }
   tail() {
     const n = 20, xs = Array.from({ length: n + 1 }, (_, i) => (1 - Math.cos(i / n * Math.PI)) / 2), yt = x => 5 * (.2969 * Math.sqrt(x) - .126 * x - .3516 * x * x + .2843 * x ** 3 - .1036 * x ** 4) * .5, hs = [1.02, 1.18, 1.34, 1.5, 1.7, 1.95, 2.3, 2.7, 3.2, 3.7, 4.13, 4.6, 5.0, 5.24, 5.42, 5.5];
@@ -92,7 +94,7 @@ export class Airframe {
   gear() {
     const m = this.m; this.legs = [];
     // the sponson fairings the main legs fold into
-    const B = new Buf(); for (const sg of [-1, 1]) { const R = []; for (let i = 0; i <= 26; i++) { const t = i / 26, s = lerp(SP.s0 + .001, SP.s1 - .001, .5 - .5 * Math.cos(t * Math.PI)), w = SP.w(s), a = SP.t(s), b = SP.b(s), h = (a + b) / 2, k = (a - b) / 2; R.push(Array.from({ length: 17 }, (_, j) => { const q = -Math.PI / 2 + j / 16 * Math.PI, y = h + Math.sin(q) * k, base = Math.max(0, half(s, cl(y, -1.30, 1)) - .06); const e = Math.pow(Math.cos(q), .72); return A(s, y, sg * (base * (y < -1.28 ? .6 : 1) + (1.0 - base) * 0 + e * w)); })); } loft(B, R, { closed: false, ang: 55, dir: [0, -.2, sg] }); } const U = new Buf(); loft(U, Array.from({ length: 19 }, (_, i) => { const s = lerp(8.0, 12.7, i / 18), b = SP.b(s) + .012; return Array.from({ length: 13 }, (_, j) => { const z = lerp(-1.25, 1.25, j / 12); return A(s, b - .0 + .05 * (z / 1.25) ** 4, z); }); }), { closed: false, dir: [0, -1, 0] }); const sp = this.add(B, 'white'); this.add(U, 'white'); void sp;
+    const B = new Buf(); for (const sg of [-1, 1]) { const R = []; for (let i = 0; i <= 26; i++) { const t = i / 26, s = lerp(SP.s0 + .001, SP.s1 - .001, .5 - .5 * Math.cos(t * Math.PI)), w = SP.w(s), a = SP.t(s), b = SP.b(s), h = (a + b) / 2, k = (a - b) / 2; R.push(Array.from({ length: 17 }, (_, j) => { const q = -Math.PI / 2 + j / 16 * Math.PI, y = h + Math.sin(q) * k, base = Math.max(0, half(s, cl(y, -1.30, 1)) - .06); const e = Math.pow(Math.cos(q), .72); return A(s, y, sg * (base * (y < -1.28 ? .6 : 1) + (1.0 - base) * 0 + e * w)); })); } loft(B, R, { closed: false, ang: 55, dir: [0, -.2, sg], uv: fuv }); } const U = new Buf(); loft(U, Array.from({ length: 19 }, (_, i) => { const s = lerp(8.0, 12.7, i / 18), b = SP.b(s) + .012; return Array.from({ length: 13 }, (_, j) => { const z = lerp(-1.25, 1.25, j / 12); return A(s, b - .0 + .05 * (z / 1.25) ** 4, z); }); }), { closed: false, dir: [0, -1, 0], uv: fuv }); const sp = this.add(B, 'fair'); this.add(U, 'fair'); void sp;
     const D = new Buf(), Dk = new Buf(); for (const sg of [-1, 1]) { const p = A(8.02, -.80, sg * 1.60); rod(Dk, add(p, [.03, 0, 0]), add(p, [-.02, 0, .02 * sg]), .085, .085, 20); const q = A(8.35, -.62, sg * 1.88); loft(Dk, [[add(q, [.22, 0, -.10 * sg]), add(q, [-.2, .10, .0])], [add(q, [.22, -.03, -.10 * sg]), add(q, [-.2, -.12, .0])]], { closed: false, dir: [.2, 0, sg] }); } this.add(Dk, 'black'); void D;
     for (const sg of [-1, 1]) { const pv = A(DIM.sm - .02, -.72, 1.18 * sg), g = new T.Group(); g.position.set(...pv); this.g.add(g); const L = (s, h, z) => sub(A(s, h, z * sg), pv); const F = new Buf(), C = new Buf(), Y = new Buf(), H = new Buf(), K = new Buf(), Wd = new Buf(); const ax = DIM.ground + .425 + .015;
       // forged yoke out of the fairing, oleo, trailing arm, twin wheels

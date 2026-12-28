@@ -82,7 +82,7 @@ void main(){
     vec3 wl=wc*(sun*max(0.,L.z)/PI*1.2+uAmb*1.1)+min(gl,40.)*sun*max(0.,L.z)*.5+(foam*.5+shore*.35)*(sun*max(0.,L.z)/PI+uAmb)*.7;
     if(ws>.001&&uSea<.5){ float ice=ws*smoothstep(.50,.60,n1.r*.55+n2.r*.35+(1.-depthTint)*.16)*(1.-smoothstep(.62,.95,depthTint)*.75); vec3 ic=mix(vec3(.30,.36,.40),vec3(.60,.64,.69),smoothstep(.45,.62,n2.g)); wl=mix(wl,ic*(sun*max(0.,L.z)/PI+uAmb),ice*.85); wn=normalize(mix(wn,vec3(0.,0.,1.),ice)); var=mix(var,.03,ice); foam=mix(foam,1.,ice*.75); }
     vec3 Wn=normalize(E*wn.x+N0*wn.y+up*wn.z); lit=mix(lit,wl,water); g=mix(g,vec4(octE(Wn),1.-foam*.7,sqrt(var)*2.2),step(.5,water)); }
-  if(uNight>.01){ vec4 l=texture(tLights,at(uF1)); float pt=mix(.055,l.r*1.7,1.-smoothstep(4000.,30000.,dist)); vec3 lc=mix(vec3(1.,.50,.14),vec3(.85,.95,1.),step(.86,l.g)*.6); float k=ntl*ntl*1.2+ntl*.12+bt*.10; lit+=lc*pt*k*uNight*1.6*(1.-water); }
+  if(uNight>.01){ vec4 l=texture(tLights,at(uF1)); float pt=mix(.055,l.r*1.7,1.-smoothstep(4000.,30000.,dist)); vec3 lc=mix(vec3(1.,.50,.14),vec3(.85,.95,1.),step(.86,l.g)*.6); float k=(ntl*ntl*1.2+ntl*.12)*(1.-smoothstep(.02,.07,slope))*(uNet>.5?smoothstep(.02,.22,built):1.)+bt*.10; lit+=lc*pt*k*uNight*1.6*(1.-water); }
   oCol=vec4(lit,1.); oG=g;
 }`;
 const N = 64;
