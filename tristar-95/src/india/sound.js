@@ -12,7 +12,7 @@ export class Sound {
   }
   /** x: {np:[..], n1:[..], nh:[..], ias, gs, ground, inside (0 out, 1 deck, 2 cabin), dist, motor, stall, rain} */
   tick(x) {
-    const c = this.c; if (!c) return; const t = c.currentTime, V = this.v, q = (p, v, k = .09) => p.setTargetAtTime(v, t, k), ins = x.inside, far = ins ? 1 : 1 / (1 + Math.max(0, x.dist - 12) / 55), m = this.on ? 1 : 0; q(this.out.gain, .8 * m, .04);
+    const c = this.c; if (!c) return; const t = c.currentTime, V = this.v, q = (p, v, k = .09) => p.setTargetAtTime(v === v && Math.abs(v) < 1e6 ? v : 0, t, k), ins = x.inside, far = ins ? 1 : 1 / (1 + Math.max(0, x.dist - 12) / 55), m = this.on ? 1 : 0; q(this.out.gain, .8 * m, .04);
     for (const i of [0, 1]) { const n = x.np[i], p = x.n1[i]; q(V.p[i].o.frequency, Math.max(4, n * 80 * (i ? 1.0045 : 1)), .12); q(V.p[i].g.gain, n < .03 ? 0 : (ins === 1 ? .10 : ins ? .15 : .42 * far) * Math.min(1, n * 1.4) * (.35 + .75 * p)); q(V.t[i].o.frequency, 900 + x.nh[i] * 2300 + i * 14); q(V.t[i].o2.frequency, 1500 + x.nh[i] * 3300); q(V.t[i].g.gain, x.nh[i] < .05 ? 0 : (ins ? .006 : .035 * far) * x.nh[i] * (1.3 - .7 * p)); }
     q(V.pf.frequency, ins ? 330 + x.n1[0] * 220 : 500 + 1500 * far); q(V.hg.gain, (ins ? .02 : .14 * far) * Math.max(x.nh[0], x.nh[1]) * (.4 + x.n1[0])); q(V.wg.gain, ins ? Math.min(.34, (x.ias / 250) ** 2 * (ins === 1 ? .34 : .22) + (x.flap > 5 ? .02 : 0) + x.gear * (x.ias / 180) ** 2 * .06) : 0); q(V.wf.frequency, 380 + x.ias * 4); q(V.rg.gain, x.ground ? Math.min(.55, x.gs * .009) * (ins ? 1 : far) : 0); q(V.rf.frequency, 90 + x.gs * 1.6); q(V.mg.gain, x.motor ? (ins ? .35 : .5 * far) : 0, .05); q(V.ag.gain, ins ? .018 : .035 * Math.min(1, 1200 / (x.agl + 300)), .4); q(V.sg.gain, x.stall ? .07 : 0, .02);
   }

@@ -6,7 +6,7 @@ import { Pipeline } from './fx/post.js';
 import { Terrain } from './world/terrain.js';
 import { ecef, enu, D2R, clamp, lerp, smooth, R } from './geo.js';
 export const WEATHER = {
-  valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .75, fog: 0, wind: 4, turb: .15 },
+  valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .5, fog: 0, wind: 4, turb: .15 },
   clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, turb: .1 },
   fair: { cover: .34, base: 1300, top: 4200, density: 1, cirrus: .4, haze: 2.4, fog: 0, wind: 6, turb: .25 },
   monsoon: { cover: .66, base: 850, top: 9500, density: 1.35, cirrus: .8, haze: 3.4, fog: .12, wind: 13, turb: .8, rain: 1 },
@@ -61,7 +61,7 @@ export class Engine {
   /** cam pose already set: this.camE (double ECEF) and this.cam.quaternion; anchor = camera-relative shadow centre */
   draw(cockpit, ccam) {
     const c = this.cam; c.position.set(0, 0, 0); c.updateMatrixWorld(true); this.r.info.reset(); this.terrain.update(this.camE, this.alt);
-    if (this.anchor) { this.sun.target.position.copy(this.anchor); this.sun.position.copy(this.anchor).addScaledVector(this.sunDir, 200); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld(); this.sun.visible = this.mu > -.06; const m = this.sun.shadow.map; this.shared.uShOn.value = m && this.sun.visible ? 1 : 0; if (m) { this.shared.uShMap.value = m.texture; this.sun.shadow.updateMatrices(this.sun); this.shared.uShMat.value.copy(this.sun.shadow.matrix); } } else this.shared.uShOn.value = 0;
+    if (this.anchor) { this.sun.target.position.copy(this.anchor); this.sun.position.copy(this.anchor).addScaledVector(this.sunDir, 200); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld(); this.sun.visible = this.mu > -.06; const m = this.sun.shadow.map; this.shared.uShOn.value = m && this.sun.visible ? this.sun.shadow.camera.reversedDepth ? 2 : 1 : 0; if (m) { this.shared.uShMap.value = m.texture; this.sun.shadow.updateMatrices(this.sun); this.shared.uShMat.value.copy(this.sun.shadow.matrix); } } else this.shared.uShOn.value = 0;
     const p = this.sunDir.clone().multiplyScalar(1000).project(c); const fw = new T.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sunDir), vis = fw > .1 && Math.abs(p.x) < 1.25 && Math.abs(p.y) < 1.25 ? 1 : 0; const hz = -Math.sqrt(2 * Math.max(this.alt, 1) / R); let tgt = vis * smooth(hz - .012, hz + .02, this.mu) * (this.sunOcc ? 0 : 1) * (1 - .8 * smooth(.3, .9, this.wx.cover) * (this.alt < this.wx.base ? 1 : 0)); this.sunScreen.set(p.x * .5 + .5, p.y * .5 + .5, lerp(this.sunScreen.z, tgt, .15), 0);
     this.pipe.render(this.scene, c, this.camE, this.fx, cockpit, ccam, { exposure: this.exposure, tint: this.tint, ana: this.ana, grain: this.grain, time: this.time, sunScreen: this.sunScreen, g: this.g });
   }

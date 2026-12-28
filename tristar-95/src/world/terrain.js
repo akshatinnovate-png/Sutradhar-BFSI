@@ -10,7 +10,7 @@ vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.
 export const SHADOW = /* glsl */`
 uniform sampler2D uShMap; uniform mat4 uShMat; uniform float uShOn;
 float unpackD(vec4 v){ return dot(v,vec4(255./256.,255./65536.,255./16777216.,1./16777216.)); }
-float acShadow(vec3 wp){ if(uShOn<.5) return 1.; vec4 s=uShMat*vec4(wp,1.); vec3 p=s.xyz/s.w; if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.) return 1.; float r=0.; vec2 px=vec2(1./2048.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) r+=step(p.z-.0008,unpackD(texture(uShMap,p.xy+vec2(x,y)*px*1.2))); return r/9.; }
+float acShadow(vec3 wp){ if(uShOn<.5) return 1.; vec4 s=uShMat*vec4(wp,1.); vec3 p=s.xyz/s.w; if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.||p.z<0.) return 1.; float r=0.; vec2 px=1.2/vec2(textureSize(uShMap,0)); bool rv=uShOn>1.5; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ float d=unpackD(texture(uShMap,p.xy+vec2(x,y)*px)); r+=rv?step(d,p.z+.0008):step(p.z-.0008,d); } return r/9.; }
 `;
 const VS = /* glsl */`
 in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix, projectionMatrix, modelMatrix; out vec2 vUv; out vec3 vP;
@@ -42,8 +42,8 @@ void main(){
   float bare=(1.-green)*(1.-snow); vec3 soil=col*mix(vec3(1.),vec3(1.12,.97,.82),n1.b); vec3 grass=mix(col,vec3(.075,.105,.030)*(.7+lum*4.),.35*green); vec3 base=mix(grass,soil,bare);
   base*=mix(1.,.72+.56*n2.r,near2*.8); base*=mix(1.,.66+.68*n3.g,near3); dn+=(n2.rg-.5)*.35*near2+(n4.rg-.5)*.7*near3;
   // --- cultivated land: parcels, bunds, furrows
-  if(crop>.02&&near1>.0){ vec4 f=uFarm>.5?texture(tField,at(uF0)*.5):texture(tField,at(uF1)); vec3 g=col*vec3(.78,1.22,.62)+vec3(-.004,.012,-.004), y=col*vec3(1.45,1.22,.72)+vec3(.02,.012,0.), b=col*vec3(1.05,.86,.70);
-    vec3 p=f.r<.42?g:(f.r<.68?y:b); p*=.78+.44*f.b; p*=1.+(f.a-.5)*.25*near2; p=mix(p,vec3(.05,.065,.025),(1.-smoothstep(.12,.45,f.g))*.65); float k=smoothstep(.25,.6,crop+(n1.a-.5)*.5)*near1; p=mix(p,col*(.72+.62*f.b)*mix(.62,1.,smoothstep(.12,.45,f.g)),uHi*.86); base=mix(base,p,k*.9*mix(1.,1.-smoothstep(1500.,7000.,dist),uHi)); dn+=vec2((f.a-.5)*.3)*near2*k; }
+  if(crop>.02&&near1>.0){ vec4 f=uFarm>.5?texture(tField,at(uF0)*.5):texture(tField,at(uF1)*(1.+uHi)); vec3 g=col*vec3(.78,1.22,.62)+vec3(-.004,.012,-.004), y=col*vec3(1.45,1.22,.72)+vec3(.02,.012,0.), b=col*vec3(1.05,.86,.70);
+    vec3 p=f.r<.42?g:(f.r<.68?y:b); p*=.78+.44*f.b; p*=1.+(f.a-.5)*.25*near2; p=mix(p,vec3(.05,.065,.025),(1.-smoothstep(.12,.45,f.g))*.65); float k=smoothstep(.25,.6,crop+(n1.a-.5)*.5)*near1; p=mix(p,col*(.84+.34*f.b)*mix(.80,1.,smoothstep(.12,.45,f.g)),uHi*.9); base=mix(base,p,k*.9*mix(1.,1.-smoothstep(1500.,7000.,dist),uHi)); dn+=vec2((f.a-.5)*.3)*near2*k; }
   // --- forest canopy
   float tm=smoothstep(.30,.62,tree+(n1.r-.5)*.55+(n0.b-.5)*.25); vec4 cn=texture(tCanopy,at(uF2)); { vec3 t=mix(col,vec3(.028,.052,.018),.45)*(.55+.9*mix(.5,cn.b,near2)); t*=mix(vec3(1.),mix(vec3(.8,.9,.8),vec3(1.25,1.12,.7),cn.a),near2*.6); t=mix(t,col*(.50+1.0*mix(.5,cn.b,near2)),uHi*.80); base=mix(base,t,tm); dn=mix(dn,(cn.rg*2.-1.)*1.3*near2,tm); ao*=mix(1.,.55+.55*cn.b,tm*near2); }
   // --- rock faces with strata
@@ -51,7 +51,7 @@ void main(){
   // --- snow
   { vec3 sn=vec3(.78,.81,.86)*(.9+.1*n1.r); base=mix(base,mix(sn,col*1.12,uHi*.45),snow*(1.-rk*.75*(1.-uHi*.5))); rough=mix(rough,.6,snow); }
   // --- towns
-  float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); cc=mix(cc,col*(.55+1.5*dot(cc,vec3(3.))),uHi*.72*(1.-near3)); base=mix(base,mix(cc,col*1.1,.22+.3*uHi),bt*.86*mix(1.,1.-smoothstep(900.,4200.,dist),uHi)); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
+  float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); cc=mix(cc,col*(.55+1.5*dot(cc,vec3(3.))),uHi*(.90-.30*near3)); base=mix(base,mix(cc,col*1.1,.22+.3*uHi),bt*.86*mix(1.,1.-smoothstep(900.,4200.,dist),uHi)); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
   vec3 nrm=rnm(nt,dn*.55); float shC=cloudShade(vP,uSunDir), shA=acShadow(vP), sunUp=smoothstep(-.02,.06,dot(up,uSunDir));
   vec3 L=vec3(dot(uSunDir,E),dot(uSunDir,N0),dot(uSunDir,up)); float ndl=max(0.,dot(nrm,L)); vec3 sun=uSunC*shC*shA*sunUp;
   vec3 W=normalize(E*nrm.x+N0*nrm.y+up*nrm.z);
@@ -62,10 +62,10 @@ void main(){
   if(water>.01){
     float lod1=1.-smoothstep(2500.,9000.,dist), lod2=1.-smoothstep(250.,1100.,dist); float wnd=uWind*mix(.45,1.,uSea>.5?1.:smoothstep(.85,1.,cv.b));
     vec4 a=oc(tOc0,at(uF2)*.25,20.), b=oc(tOc1,at(uF3)*.5,9.), d=oc(tOc2,at(uF5)*.5,4.); vec4 a2=oc(tOc0,at(uF1)*.37+.31,20.);
-    vec2 s=a.xy*uOcS.x+a2.xy*uOcS.x*.6*(1.-lod1*.6)+b.xy*uOcS.y*lod1+d.xy*uOcS.z*lod2; s*=wnd; float var=(.0035+.008*(1.-lod1)+.006*(1.-lod2))*wnd*wnd+.0004; 
+    vec2 s=a.xy*uOcS.x+a2.xy*uOcS.x*.6*(1.-lod1*.6)+b.xy*uOcS.y*lod1+d.xy*uOcS.z*lod2; s*=wnd*mix(1.,.30,uHi*(1.-uSea)); float var=(.0035+.008*(1.-lod1)+.006*(1.-lod2))*wnd*wnd+.0004; 
     vec3 wn=normalize(vec3(-s.x,s.y,1.)); vec3 vt=vec3(dot(V,E),dot(V,N0),dot(V,up)); if(dot(wn,vt)<.02) wn=normalize(wn+vt*(.03-dot(wn,vt)));
     vec3 H=normalize(L+vt); float nh=max(1e-3,H.z); vec2 hs=H.xy/nh-vec2(-s.x,s.y); float D=exp(-dot(hs,hs)/(2.*var))/(2.*PI*var*pow(nh,4.)); float F=.02+.98*pow(1.-max(0.,dot(H,L)),5.); float gl=D*F/(4.*max(.06,vt.z)*1.0);
-    float depthTint=smoothstep(.3,1.,cv.b); vec3 deep=mix(vec3(.020,.045,.042),vec3(.006,.022,.034),depthTint); vec3 wc=mix(deep,c*.9,.45*(1.-depthTint*.6)); float foam=max(0.,a.a*.5+.5)*max(0.,b.a*.5+.5)*smoothstep(.9,1.7,wnd)*lod1; float shore=(1.-smoothstep(.45,.85,nm.b))*(1.-uSea)*near2*n3.r;
+    float depthTint=smoothstep(.3,1.,cv.b); vec3 deep=mix(vec3(.020,.045,.042),vec3(.006,.022,.034),depthTint); vec3 wc=mix(deep,c*.9,.45*(1.-depthTint*.6)); float inl=uHi*(1.-uSea); float foam=(1.-inl)*max(0.,a.a*.5+.5)*max(0.,b.a*.5+.5)*smoothstep(.9,1.7,wnd)*lod1; float shore=(1.-smoothstep(.45,.85,nm.b))*(1.-uSea)*near2*n3.r;
     vec3 wl=wc*(sun*max(0.,L.z)/PI*1.2+uAmb*1.1)+min(gl,40.)*sun*max(0.,L.z)*.5+(foam*.5+shore*.35)*(sun*max(0.,L.z)/PI+uAmb)*.7;
     vec3 Wn=normalize(E*wn.x+N0*wn.y+up*wn.z); lit=mix(lit,wl,water); g=mix(g,vec4(octE(Wn),1.-foam*.7,sqrt(var)*2.2),step(.5,water)); }
   if(uNight>.01){ vec4 l=texture(tLights,at(uF1)); float pt=mix(.055,l.r*1.7,1.-smoothstep(4000.,30000.,dist)); vec3 lc=mix(vec3(1.,.50,.14),vec3(.85,.95,1.),step(.86,l.g)*.6); float k=ntl*ntl*1.2+ntl*.12+bt*.10; lit+=lc*pt*k*uNight*1.6*(1.-water); }
