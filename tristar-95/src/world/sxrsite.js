@@ -3,14 +3,17 @@ import * as T from '../../lib/three.module.min.js';
 import { inside as rooms, HALL } from './sxrhall.js'; import { patch } from './props.js'; import { rng, R } from '../geo.js';
 const FL = HALL.fl, PI = Math.PI, H = PI / 2;
 const KHAKI = { m: 'loader2', c: ['#a08a5a', '#8f7a4c', '#3a2c1c'], sk: '#96653f', hr: '#120d0b' }, IA = { m: 'suit', c: ['#1d2a44', '#1d2a44', '#c8541e'], sk: '#b58460', hr: '#17110d' }, LADY = { m: 'hostess', c: ['#c2571d', '#8e1c1c', '#e0b04a'], sk: '#c39168', hr: '#120d0a' };
+const STAFF2 = { ia: { n: 'Meera Khanna', who: 'Indian Airlines counter' }, al: { n: 'Suresh Pal', who: 'Alliance Air counter' } };
+/** what the people of the plains say in the places the valley's people fill at Srinagar */
+const PLAINS = { 'the kahwa seller': ['the tea stall', ['Chai, sir? Two rupees. Bread pakora is fresh, just now from the oil.', 'चाय लीजिए। दो रुपये। ब्रेड पकौड़ा अभी निकला है।']], 'the shawl merchant': ['the bookseller', ['Timetable, film magazine, crossword? The new maps of India have come also.', 'टाइम टेबल, फ़िल्मी पत्रिका, वर्ग पहेली? भारत का नया नक्शा भी आया है।']], 'the tourist office': ['the tourist office', ['Take the pre-paid taxi from the counter, not from the men outside.', 'टैक्सी काउंटर से लीजिए, बाहर वालों से नहीं।']], 'the guard at the door': ['the guard at the door', ['Ticket, please. Visitors to the gallery on the left.', 'टिकट दिखाइए। मिलने वाले बाईं ओर गैलरी में जाएँ।']] };
 const STAFF = { ia: { n: 'Shabnam Dar', who: 'Indian Airlines counter' }, al: { n: 'Rafiq Wani', who: 'Alliance Air counter' } };
 export class Site {
   /** frame: origin, axes (x along the building, z towards the apron) of the airport's ground frame; off(s, x): metres outside the nearest pavement */
-  constructor({ F, B, TC, TH, off, soil }) {
+  constructor({ F, B, TC, TH, off, soil, skin = null }) { this.skin = skin;
     this.basis = { o: F.o, x: F.f, y: F.u, z: F.r }; this.TC = TC; this.TH = TH; this.c = Math.cos(TH); this.s = Math.sin(TH); this.off = off; this.soil = soil; this.stops = []; this.uses = []; this.grid = new Map(); this.t = 0;
-    const I = this.in = rooms(); this.y0 = -(TC[0] ** 2 + TC[1] ** 2) / (2 * R); I.g.position.set(TC[0], this.y0, TC[1]); I.g.rotation.y = -TH; B.add(I.g); this.g = I.g; for (const q of I.stops) this.stop(...q);
+    const I = this.in = rooms(skin); this.y0 = -(TC[0] ** 2 + TC[1] ** 2) / (2 * R); I.g.position.set(TC[0], this.y0, TC[1]); I.g.rotation.y = -TH; B.add(I.g); this.g = I.g; for (const q of I.stops) this.stop(...q);
     for (const [k, w, d] of [[1, 20, 5], [-1, 12, 7.5]]) for (let u = -w; u <= w + .1; u += w / 3) { const z = k * (15 + d - .3); this.stop(u - .2, u + .2, z - .2, z + .2); } // porch posts
-    this.stop(-46, -22, 23.9, 24.15); this.stop(22, 36.3, 23.9, 24.15); this.stop(42.7, 46, 23.9, 24.15); this.stop(-80, -60.5, -3, 11); this.stop(68, 92, -6, 9.5); this.stop(-56.9, -35.1, -29.3, -26.7); this.doings();
+    this.stop(-46, -22, 23.9, 24.15); this.stop(22, 36.3, 23.9, 24.15); this.stop(42.7, 46, 23.9, 24.15); if (!skin) { this.stop(-80, -60.5, -3, 11); this.stop(68, 92, -6, 9.5); this.stop(-56.9, -35.1, -29.3, -26.7); } this.doings();
   }
   stop(a, b, c, d) { const q = [a, b, c, d]; for (let i = Math.floor((a - .3) / 4); i <= (b + .3) / 4; i++) for (let j = Math.floor((c - .3) / 4); j <= (d + .3) / 4; j++) { const k = i * 1000 + j; let L = this.grid.get(k); if (!L) this.grid.set(k, L = []); L.push(q); } }
   /** ground frame <-> building frame */
@@ -19,12 +22,13 @@ export class Site {
   hit(u, v) { const L = this.grid.get(Math.floor(u / 4) * 1000 + Math.floor(v / 4)); if (L) for (const q of L) if (u > q[0] && u < q[1] && v > q[2] && v < q[3]) return true; return false; }
   room(u, v) { const a = Math.abs(u), b = Math.abs(v); return (a < 22 && b < 15) || (a < 48 && b < 11); }
   floor(x, z) { const [u, v] = this.uv(x, z); if (this.hit(u, v)) return null; const y = -(x * x + z * z) / (2 * R), a = Math.abs(u); if (this.room(u, v) || (v >= 15 && v < 20 && a < 20) || (v <= -15 && v > -22.5 && a < 12) || (a < 49 && Math.abs(v) < 15.4)) return y + FL; const o = this.off(x, z); return o < .5 ? y + .01 : y + Math.max(-.6, Math.min(.35, this.soil(x, z) + .02)); }
-  under(p) { const [u, v] = this.uv(p[0], p[2]); return this.room(u, v) ? 'stone' : this.off(p[0], p[2]) < .5 ? 'stone' : 'snow'; }
+  get snowy() { return !this.skin; }
+  under(p) { const [u, v] = this.uv(p[0], p[2]); return this.room(u, v) ? 'stone' : this.off(p[0], p[2]) < .5 ? 'stone' : this.skin ? 'stone' : 'snow'; }
   inRoom(p) { const [u, v] = this.uv(p[0], p[2]); return this.room(u, v); }
   use(id, name, u, h, v, r, o = {}) { const [x, z] = this.st(u, v); this.uses.push({ id, name, p: [x, this.y0 + h, z], r, ...o }); }
   doings() {
-    const I = this.in; for (const d of I.desks) this.use('checkin', d.a === 'al' ? 'Check in with Alliance Air' : 'Ask at Indian Airlines', d.cx, 1.35, d.cz + 1.3, .7, { far: 2.8, al: d.a === 'al', who: STAFF[d.a] });
-    this.use('kahwa', 'Buy a cup of kahwa', 27.6, 1.3, -9.2, .8, { far: 2.6 }); this.use('shawl', 'Look at the shawls', 41, 1.4, -9.4, 1.4, { far: 2.8 }); this.use('tourist', 'Ask about the valley', -28.4, 1.3, -9.2, 1, { far: 2.6 }); for (let i = 0; i < 3; i++) this.use('phone', 'Telephone home', -47.5, 1.25, -7.6 + i * 1.3, .3); for (const [x, z] of I.heat) this.use('warm', 'Warm your hands', x, .9, z, .5, { far: 1.8 });
+    const I = this.in; for (const d of I.desks) this.use('checkin', d.a === 'al' ? 'Check in with Alliance Air' : 'Ask at Indian Airlines', d.cx, 1.35, d.cz + 1.3, .7, { far: 2.8, al: d.a === 'al', who: this.skin ? STAFF2[d.a] : STAFF[d.a] });
+    const D = this.skin; this.use('kahwa', D ? 'Buy a glass of tea' : 'Buy a cup of kahwa', 27.6, 1.3, -9.2, .8, { far: 2.6 }); this.use('shawl', D ? 'Look at the books and toys' : 'Look at the shawls', 41, 1.4, -9.4, 1.4, { far: 2.8 }); this.use('tourist', D ? 'Ask about the city' : 'Ask about the valley', -28.4, 1.3, -9.2, 1, { far: 2.6 }); for (let i = 0; i < 3; i++) this.use('phone', 'Telephone home', -47.5, 1.25, -7.6 + i * 1.3, .3); for (const [x, z] of I.heat) this.use('warm', D ? 'Stand by the air cooler' : 'Warm your hands', x, .9, z, .5, { far: 1.8 });
     this.use('board', 'Read the departures', -16.6, 5, -14.7, 2.2, { far: 14 }); this.use('gate', 'Show your boarding pass', 42.2, 1.3, 8.85, .7, { far: 2.6 }); this.use('bags', 'Look for your suitcase', -38.2, .9, 5.2, 3, { far: 2.4 });
     for (const s of I.seats) { const [x, z] = this.st(s.x, s.z); this.uses.push({ id: 'sit', name: 'Sit down', p: [x, this.y0 + .62, z], r: .22, far: 1.9, seat: { x, z, yaw: s.yaw + this.TH, y: this.y0 + FL }, on: () => !s.who }); }
   }
@@ -34,7 +38,7 @@ export class Site {
   get start() { const [x, z] = this.st(1.2, -31); return { x, z, yaw: this.TH + H }; }
   async people(lib, Crowd, cast, live) {
     const C = this.crowd = new Crowd({ lib, scene: this.g, patch, live, shells: 6, cap: 30, light: true, perLit: true }), r = rng(74), pool = cast.filter(d => !d.kid && !/^(hostess|hostess2|steward|captain|officer|loader|loader2|engineer|firang)$/.test(d.m)); let n = 0; const next = () => pool[(n = (n + 37) % pool.length)];
-    const wool = d => ({ ...d, ve: 1 }), put = (d, u, v, yaw, pose, o = {}) => { const a = C.add(d, u, o.y ?? FL, v, yaw); if (!a) return null; C.pose(a, pose, 9); a.m = 1; Object.assign(a, o); a.y = o.y ?? FL; a.lit = o.lit ?? 1; if (o.who || d.l) { const w = { id: 'talk', name: 'Talk to ' + (o.who || d.n), talk: a, r: .3, far: 2.4, lines: o.lines || [d.q, ...(d.l || [])], who: o.who || d.n, p: [0, 0, 0] }; const [x, z] = this.st(u, v); w.p = [x, this.y0 + a.y + (/lap|arms|read|sleep|kid/.test(pose) ? 1.0 : 1.35), z]; this.uses.push(w); a.use = w; } return a; };
+    const wool = d => ({ ...d, ve: 1 }), put = (d, u, v, yaw, pose, o = {}) => { if (this.skin && PLAINS[o.who]) { const [who, lines] = PLAINS[o.who]; o = { ...o, who, lines }; } const a = C.add(d, u, o.y ?? FL, v, yaw); if (!a) return null; C.pose(a, pose, 9); a.m = 1; Object.assign(a, o); a.y = o.y ?? FL; a.lit = o.lit ?? 1; if (o.who || d.l) { const w = { id: 'talk', name: 'Talk to ' + (o.who || d.n), talk: a, r: .3, far: 2.4, lines: o.lines || [d.q, ...(d.l || [])], who: o.who || d.n, p: [0, 0, 0] }; const [x, z] = this.st(u, v); w.p = [x, this.y0 + a.y + (/lap|arms|read|sleep|kid/.test(pose) ? 1.0 : 1.35), z]; this.uses.push(w); a.use = w; } return a; };
     // behind the counters
     I: for (const d of this.in.desks) { const L = d.a === 'al' ? d.i === 3 : d.i !== 1; if (!L) continue I; put(d.i % 2 ? { ...IA, n: 'desk' + d.i } : { ...LADY, n: 'desk' + d.i }, d.cx, d.cz + 2.05, -H, 'stand'); }
     const Q = [[-17, 5], [-9.4, 3], [6.2, 4]]; for (const [x, k] of Q) for (let i = 0; i < k; i++) put(wool(next()), x + (r() - .5) * .3, 2.25 - i * .92 + (r() - .5) * .16, H + (r() - .5) * .5, i % 3 === 1 ? 'clasp' : i % 3 === 2 ? 'hip' : 'stand');

@@ -13,7 +13,7 @@ export class Afoot {
   /** c: what the page lends: {f, ap, mate, air, snd, voice, deck, cab, cap, note, view, setView, role, trip, night, terrain, off, hud} */
   constructor(c) { this.c = c; this.foot = new Foot({ ac: ATR, f: c.f, door: () => this.door, shut: (a, b) => !this.pit && (a - 6.66) * (b - 6.66) <= 0, onStep: k => c.snd.step?.(k), onBoard: v => this.boarded(v) }); this.door = 0; this.want = 0; this.pit = 1; this.q = {}; this.t = 0; this.sayT = 0; this.path = null; this.seat = null; this.lamp = 0; this.down = 0; this.cabUses(); }
   get out() { return this.foot.sp === 'f'; }
-  siteOf(a) { const s = this.c.air.active.get(a.i); if (s?.site) return s.site; return s ? s.site = new Open(this.c.air, a, (la, lo) => { const h = this.c.terrain.heightAt(la, lo); return this.c.terrain.hz >= 11 ? h : a.e; }) : new Open(this.c.air, a, () => a.e); }
+  siteOf(a) { const A = this.c.air; if (!A.active.has(a.i) && a.e != null) A.build(a); const s = A.active.get(a.i); if (s?.site) return s.site; return s ? s.site = new Open(this.c.air, a, (la, lo) => { const h = this.c.terrain.heightAt(la, lo); return this.c.terrain.hz >= 11 ? h : a.e; }) : new Open(this.c.air, a, () => a.e); }
   // ------------------------------------------------------------------ what can be used on board
   cabUses() {
     const c = this.c, L = this.L = []; for (const s of c.cab.seats) L.push({ id: 'seat', name: `Sit in ${s.row}${s.L}`, s, p: [s.p[0] + .02, s.p[1] + .62, s.z], r: .22, far: 1.5, on: () => !s.who }); for (const [z, id] of [[-.44, 'capt'], [.44, 'fo']]) L.push({ id, name: '', p: A(2.8, -.05, z), r: .26, far: 1.6, on: () => id === 'capt' ? c.role() === 'pilot' : false });
