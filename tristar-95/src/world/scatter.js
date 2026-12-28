@@ -75,7 +75,8 @@ export class Scatter {
     const sp = rg.sp, T4 = []; for (const [u, v] of Tr) { if (u < 0 || v < 0 || u > 1 || v > 1 || ex(u, v)) continue; let k = r(), s = 0; while (s < 3 && k > sp[s]) { k -= sp[s]; s++; } if (s === 1 && H(u, v) > 4300) continue; const e = (u - .5) * S, m = (.5 - v) * S, h = [9, 15, 13, 8][s] * (.6 + r() * .75), w = h * [1.05, .55, .85, 1.5][s]; T4.push([e, m, H(u, v) - ch - drp(e, m) - .3, r() * 6.28, w, h, s, r()]); } const tm = add(this.gT, this.mT, T4, [['iA', 4], ['iB', 4]]); if (tm) tm.tree = true; this.items.set(n.k, list);
   }
   update(camE, budget = 1) {
+    const R0 = .45 + .55 * Math.min(1, this.reach ?? 1);
     while (budget-- > 0 && this.q.length) { const n = this.q.shift(); if (this.t.nodes.get(n.k) === n) this.build(n); }
-    for (const l of this.items.values()) for (const m of l) { const c = m.cen, dx = c[0] - camE[0], dy = c[1] - camE[1], dz = c[2] - camE[2], d = Math.hypot(dx, dy, dz) - m.node.size * .7; m.visible = d < (m.tree ? 3900 : m.node.z === 13 ? 15000 : 5200); if (m.visible) m.matrixWorld.makeTranslation(dx, dy, dz); }
+    for (const l of this.items.values()) for (const m of l) { const c = m.cen, dx = c[0] - camE[0], dy = c[1] - camE[1], dz = c[2] - camE[2], d = Math.hypot(dx, dy, dz) - m.node.size * .7; m.visible = d < (m.tree ? 3900 : m.node.z === 13 ? 15000 : 5200) * R0; if (m.visible) m.matrixWorld.makeTranslation(dx, dy, dz); }
   }
 }

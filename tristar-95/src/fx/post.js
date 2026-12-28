@@ -12,7 +12,7 @@ float linZ(float z){ return uZ.z>0.?uZ.x*uZ.y/(uZ.x+z*(uZ.y-uZ.x)):uZ.x*uZ.y/(uZ
 export class Pipeline {
   constructor(renderer, atm, clouds) {
     this.r = renderer; this.atm = atm; this.clouds = clouds; this.samples = 4; this.zp = new T.Vector4(1, 1e6, renderer.capabilities.reversedDepthBuffer ? 1 : 0, 0);
-    this.black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
+    this.mkEnl(); this.black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
     this.u = { ...atm.u, ...clouds.su, tDepth: { value: null }, uProjInv: { value: new T.Matrix4() }, uView2W: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uW2V: { value: new T.Matrix4() }, uZ: { value: this.zp }, tCol: { value: null }, tG: { value: null }, tCloud: { value: null }, uCloudPx: { value: new T.Vector2() }, uSSR: { value: 1 }, uCloudOn: { value: 1 }, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uJit: { value: 0 }, uStars: { value: 0 }, uTint: { value: 1 }, uMoon: { value: new T.Vector3(0, 0, 1) }, uMoonI: { value: 0 } };
     this.comp = new FullScreen(SKY + CLOUD + DEPTH + `
       uniform sampler2D tCol,tG,tCloud; uniform vec2 uCloudPx; uniform mat4 uW2V; uniform float uSSR,uCloudOn,uJit,uStars,uMoonI; uniform vec3 uAmb,uSunC,uMoon; in vec2 vUv; out vec4 o;
@@ -60,8 +60,11 @@ export class Pipeline {
         g*=1.-uVig*smoothstep(.10,.52,r2)*.55; g+=(h(gl_FragCoord.xy+fract(uTime)*917.)-.5)*.045*uGrain*(1.-.5*L(g)); if(uG!=0.){ float e=smoothstep(.02,.35,r2*1.4)*abs(uG); g=mix(g,uG>0.?vec3(L(g))*(1.-e):vec3(.5,.02,.02),e*.8); }
         o=vec4(g+(h(gl_FragCoord.xy+3.)-.5)/255.,1.); }`, this.uFin);
   }
+  /** sharp enlargement: a five-tap Catmull-Rom filter, then contrast put back where there was some, never past its neighbours */
+  mkEnl() { this.uEnl = { t: { value: null }, px: { value: new T.Vector2() }, k: { value: .5 } }; this.enl = new FullScreen(`uniform sampler2D t; uniform vec2 px; uniform float k; in vec2 vUv; out vec4 o; void main(){ vec2 p=vUv/px, c=floor(p-.5)+.5, f=p-c, w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f), w=w1+w2, a=(c-1.)*px, b=(c+w2/w)*px, d=(c+2.)*px;
+ vec3 n=texture(t,vec2(b.x,a.y)).rgb, l=texture(t,vec2(a.x,b.y)).rgb, m=texture(t,b).rgb, r=texture(t,vec2(d.x,b.y)).rgb, s=texture(t,vec2(b.x,d.y)).rgb; float A=w.x*w0.y,B=w0.x*w.y,C=w.x*w.y,D=w3.x*w.y,E=w.x*w3.y; vec3 g=(n*A+l*B+m*C+r*D+s*E)/(A+B+C+D+E); vec3 lo=min(m,min(min(n,l),min(r,s))), hi=max(m,max(max(n,l),max(r,s))); vec3 q=g+(g*4.-n-l-r-s)*k*.16/(1.+(hi-lo)*3.); o=vec4(clamp(q,lo*.9,hi*1.06),1.); }`, this.uEnl); }
   resize(w, h) {
-    this.w = w; this.h = h; const D = o => o && o.dispose(); D(this.main); D(this.hdr); (this.mips || []).forEach(D); (this.ups || []).forEach(D); (this.an || []).forEach(D);
+    this.w = w; this.h = h; this.ldr?.dispose(); this.ldr = new T.WebGLRenderTarget(w, h, { type: T.UnsignedByteType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); const D = o => o && o.dispose(); D(this.main); D(this.hdr); (this.mips || []).forEach(D); (this.ups || []).forEach(D); (this.an || []).forEach(D);
     const depth = new T.DepthTexture(w, h, T.FloatType); this.main = new T.WebGLRenderTarget(w, h, { count: 2, type: T.HalfFloatType, samples: this.samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     const o = { type: T.HalfFloatType, depthBuffer: false }; this.hdr = new T.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: 0 }); this.mips = []; this.ups = []; let a = w >> 1, b = h >> 1; for (let i = 0; i < 6 && a > 4 && b > 4; i++) { this.mips.push(new T.WebGLRenderTarget(a, b, o)); this.ups.push(new T.WebGLRenderTarget(a, b, o)); a >>= 1; b >>= 1; }
     this.an = [new T.WebGLRenderTarget(w >> 3, h >> 2, o), new T.WebGLRenderTarget(w >> 4, h >> 2, o), new T.WebGLRenderTarget(w >> 5, h >> 2, o)]; this.clouds.resize(w, h); this.uFin.px.value.set(1 / w, 1 / h); this.uFin.uAsp.value = w / h;
@@ -74,6 +77,6 @@ export class Pipeline {
     let src = this.hdr.texture; this.mips.forEach((m, i) => { this.uDown.t.value = src; this.uDown.px.value.set(1 / (i ? this.mips[i - 1].width : this.w), 1 / (i ? this.mips[i - 1].height : this.h)); this.uDown.th.value = 0; this.down.render(r, m); src = m.texture; });
     for (let i = this.mips.length - 2; i >= 0; i--) { this.uUp.t.value = i === this.mips.length - 2 ? this.mips[i + 1].texture : this.ups[i + 1].texture; this.uUp.t2.value = this.mips[i].texture; this.uUp.px.value.set(1 / this.mips[i + 1].width, 1 / this.mips[i + 1].height); this.uUp.k.value = .85; this.up.render(r, this.ups[i]); }
     if (o.ana > .01) { this.an.forEach((m, i) => { this.uAna.t.value = i ? this.an[i - 1].texture : this.mips[Math.min(1, this.mips.length - 1)].texture; this.uAna.px.value.set(1 / (i ? this.an[i - 1].width : m.width), 0); this.uAna.th.value = i ? 0 : 2.2 / o.exposure; this.ana.render(r, m); }); }
-    const f = this.uFin; f.t.value = this.hdr.texture; f.tB.value = this.ups[0].texture; f.tA.value = o.ana > .01 ? this.an[2].texture : this.black; f.uExp.value = o.exposure; f.uSepia.value = o.tint; f.uAnaI.value = o.ana; f.uGrain.value = o.grain; f.uTime.value = o.time; f.uSun.value.copy(o.sunScreen); f.uG.value = o.g || 0; this.fin.render(r, null);
+    const f = this.uFin; f.t.value = this.hdr.texture; f.tB.value = this.ups[0].texture; f.tA.value = o.ana > .01 ? this.an[2].texture : this.black; f.uExp.value = o.exposure; f.uSepia.value = o.tint; f.uAnaI.value = o.ana; f.uGrain.value = o.grain; f.uTime.value = o.time; f.uSun.value.copy(o.sunScreen); f.uG.value = o.g || 0; const big = this.CW > this.w * 1.02; this.fin.render(r, big ? this.ldr : null); if (big) { this.uEnl.t.value = this.ldr.texture; this.uEnl.px.value.set(1 / this.w, 1 / this.h); this.uEnl.k.value = Math.min(1, .35 + (this.CW / this.w - 1) * .6); this.enl.render(r, null); }
   }
 }
