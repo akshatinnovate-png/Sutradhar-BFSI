@@ -7,7 +7,7 @@ export const top = L.top, bot = L.bot, wid = L.wid, half = (s, h) => L.half(s, h
 /** the parametric airliner stands on y = 0 with its main wheels at x = 0: where that is in aircraft axes */
 export const OFF = [S0 - K.sm, -(K.y0 + Y0), 0];
 /** point k metres inside the skin on the ring at station s; a = 0 crown, PI keel */
-export function ring(s, a, sg = 1, k = .09) { const t = top(s), b = bot(s), w = wid(s), m = (t + b) / 2, q = 1 - k / Math.max(.3, w), v = 1 - k / Math.max(.3, (t - b) / 2); return A(s, m + (t - m) * Math.cos(a) * v, w * Math.sin(a) * q * sg); }
+export function ring(s, a, sg = 1, k = .09) { const t = top(s), b = bot(s), w = wid(s), m = (t + b) / 2, q = 1 - k / Math.max(.3, w), v = 1 - k / Math.max(.3, (t - b) / 2), p = L.pow(s), c = Math.cos(a), S = c > 0 && p > 2.001 && a > .001 ? Math.pow(Math.max(0, 1 - Math.pow(c, p)), 1 / p) : Math.sin(a); return A(s, m + (t - m) * c * v, w * S * q * sg); }
 export const angOf = (s, h) => { const t = top(s), b = bot(s); return Math.acos(Math.min(1, Math.max(-1, (h - (t + b) / 2) / ((t - b) / 2)))); };
 // ---------------------------------------------------------------- the cabin's plan
 export const FLOOR = -.18, CKF = .125, PIT = 4.58, WY = K.wy;
