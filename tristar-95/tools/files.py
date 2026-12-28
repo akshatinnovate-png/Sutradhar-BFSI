@@ -2,7 +2,7 @@
 Run after anything under data/, src/, lib/ or index.html changes: python3 tools/files.py"""
 import glob, hashlib, json, os, re
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-OLD = re.compile(r'data/(people\d*\.pack|people_far\.pack|people_index|people|roster|files)\.json$')   # left over from the first people, not fetched any more
+OLD = re.compile(r'data/(people\d*\.pack|people_far\.pack|people_index|people|roster|files|navaids|places)\.json$')   # left over from the first people, not fetched any more
 sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
 D = {p: [os.path.getsize(p), sha(p)[:10]] for p in sorted(glob.glob('data/**/*.json', recursive=True)) if not OLD.search(p) and '/world/' not in p.replace('data/india', '')}
 json.dump({'f': D}, open('data/files.json', 'w'), separators=(',', ':'))
