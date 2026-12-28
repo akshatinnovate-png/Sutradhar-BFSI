@@ -4,9 +4,9 @@ import { Atmosphere } from './fx/atmosphere.js';
 import { Clouds } from './fx/clouds.js';
 import { Pipeline } from './fx/post.js';
 import { Terrain } from './world/terrain.js';
-import { ecef, enu, D2R, clamp, lerp, smooth, R } from './geo.js';
+import { ecef, enu, geodetic, D2R, clamp, lerp, smooth, R } from './geo.js';
 export const WEATHER = {
-  winter: { cover: .2, base: 4300, top: 6200, density: .8, cirrus: .45, haze: .6, fog: 0, wind: 3, turb: .12, snow: 1 },
+  winter: { cover: .2, base: 4300, top: 6200, density: .8, cirrus: .45, haze: .6, fog: .13, wind: 3, turb: .12, snow: 1 },
   snowfall: { cover: 1.25, base: 2500, top: 5200, density: 1, cirrus: .5, haze: 7, fog: .12, wind: 5, turb: .3, snow: 1, fall: 1 },
   valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .5, fog: 0, wind: 4, turb: .15 },
   clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, turb: .1 },
@@ -53,7 +53,7 @@ export class Engine {
   update(dt) {
     this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5), win = this.clouds.su.uWin.value; for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, t[i], k);
     const r = Math.hypot(...this.camE), alt = r - R; this.alt = alt; this.up.set(this.camE[0] / r, this.camE[1] / r, this.camE[2] / r); this.sunFrom(this.date); const mu = this.sunDir.dot(this.up); this.mu = mu;
-    this.clouds.setCamera(this.camE, this.up, alt, w, dt); this.atm.update(dt, alt, this.up, this.sunDir, w.haze);
+    if ((this.gn = (this.gn || 0) + 1) % 40 === 1 && this.terrain) { const g = geodetic(this.camE); let m = 1e9; for (const [a, b] of [[0, 0], [.05, 0], [-.05, 0], [0, .06], [0, -.06]]) { const h = this.terrain.heightAt(g.lat + a, g.lon + b); if (this.terrain.hz) m = Math.min(m, h); } this.gT = m < 1e8 ? Math.max(0, m) : 0; } { const u = this.clouds.u.uGnd; u.value = this.time < 3 ? this.gT || 0 : lerp(u.value, this.gT || 0, 1 - Math.exp(-dt * .25)); } this.clouds.setCamera(this.camE, this.up, alt, w, dt); this.atm.update(dt, alt, this.up, this.sunDir, w.haze);
     this.veil = 1 - .93 * smooth(.85, 1.15, w.cover) * smooth(w.top, w.base, alt); const night = smooth(.02, -.12, mu); this.night = night; const amb = this.atm.ambient, s = this.shared; const moon = night * .0022; s.uAmb.value.setRGB(amb.r + moon * .7, amb.g + moon * .85, amb.b + moon * 1.2); s.uSunC.value.copy(this.atm.sunCol); const gry = smooth(.4, .95, w.cover) * smooth(w.top + 200, w.base, alt); if (gry > .01) { const a = s.uAmb.value, l = (a.r + a.g + a.b) / 3 * 1.1, q = gry * .8; a.r = lerp(a.r, l, q); a.g = lerp(a.g, l, q); a.b = lerp(a.b, l * 1.03, q); } if (win > 0) { const k = .075 * win * Math.max(0, mu) * (.35 + .65 * this.veil), c = s.uSunC.value; s.uAmb.value.r += c.r * k; s.uAmb.value.g += c.g * k; s.uAmb.value.b += c.b * k; } /* light thrown back up by the snow */ s.uTime.value = this.time; s.uNight.value = smooth(.06, -.06, mu); s.uWind.value = clamp(.45 + w.wind / 12, .4, 1.7);
     for (const u of [this.pipe.u, this.clouds.u]) { u.uAmb.value.copy(s.uAmb.value); u.uSunC.value.copy(s.uSunC.value); } this.pipe.u.uStars.value = night; this.pipe.u.uMoonI.value = night; this.clouds.u.uGndGlow.value.setRGB(.004 * night, .0025 * night, .001 * night);
     const lum = (s.uAmb.value.r + s.uAmb.value.g + s.uAmb.value.b) / 3 + (s.uSunC.value.r + s.uSunC.value.g * 2) / 3 * .045; const ex = clamp(1.15 / Math.pow(lum + .0025, .80), .5, 30); this.exposure += (ex * (this.ev || 1) - this.exposure) * (this.time < 2 ? 1 : 1 - Math.exp(-dt * 1.5));
