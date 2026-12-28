@@ -127,3 +127,4 @@ if __name__=='__main__':
             print('p',n)
         if w=='index':
             I={k:sorted([int(v) for v in os.path.basename(f).split('.')[0].split('_')] for f in glob.glob(f'{OUT}/{k}/*.pack.json')) for k in 'pik'}; I.update(x0=R6[0]*4,x1=R6[2]*4,y0=R6[1]*4,y1=R6[3]*4); json.dump(I,open(f'{OUT}/index.json','w'),separators=(',',':')); print({k:len(I[k]) for k in 'pik'})
+        if w.startswith('deep:'): s=os.path.join(SRC,w[5:]); prep(s,s+'_col.npy',(160,40)); deepset(s)

@@ -21,7 +21,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 in vec2 vUv; in vec3 vP;
 uniform sampler2D tNrm,tCol,tCov,tNtl,tNoise,tField,tCity,tCanopy,tLights; uniform sampler2DArray tOc0,tOc1,tOc2;
 uniform vec3 uTC,uTV; uniform vec3 uF0,uF1,uF2,uF3,uF4,uF5; uniform float uSea,uCosL,uFarm,uHi,uSnow; uniform vec3 uCenter; 
-uniform vec3 uAmb,uSunC; uniform float uTime,uNight,uWind; uniform vec4 uOcS; uniform float uSeason; uniform vec3 uApO,uApF,uApR; uniform vec4 uApB;
+uniform vec3 uAmb,uSunC; uniform float uTime,uNight,uWind,uNet; uniform vec4 uOcS; uniform float uSeason; uniform vec3 uApO,uApF,uApR; uniform vec4 uApB;
 vec2 at(vec3 f){ return f.xy+vUv*f.z; }
 vec3 rnm(vec3 n,vec2 d){ return normalize(vec3(n.xy+d*n.z,n.z)); }
 vec4 oc(sampler2DArray s,vec2 uv,float loop){ float f=fract(uTime/loop)*48.; float a=floor(f), b=mod(a+1.,48.); return mix(texture(s,vec3(uv,a)),texture(s,vec3(uv,b)),f-a)*2.-1.; }
@@ -51,7 +51,8 @@ void main(){
   // --- snow
   { vec3 sn=vec3(.78,.81,.86)*(.9+.1*n1.r); base=mix(base,mix(sn,col*1.12,uHi*.45),snow*(1.-rk*.75*(1.-uHi*.5))); rough=mix(rough,.6,snow); }
   // --- towns
-  float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); cc=mix(cc,col*(.55+1.5*dot(cc,vec3(3.))),uHi*(.90-.30*near3)); base=mix(base,mix(cc,col*1.1,.22+.3*uHi),bt*.86*mix(1.,1.-smoothstep(900.,4200.,dist),uHi)); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
+  float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); cc=mix(cc,col*(.55+1.5*dot(cc,vec3(3.))),uHi*(.90-.30*near3)); if(uNet>.5){ vec3 du=mix(vec3(.235,.20,.150),vec3(.150,.140,.125),smoothstep(.35,.65,n1.g*.6+n2.r*.4))*(.70+.55*n2.g)*(.80+.4*n3.g); float gr=clamp((col.g-col.r)*9.+tree*.6,0.,.75); du=mix(du,vec3(.060,.075,.030)*(.7+.7*n3.r),gr*smoothstep(.3,.6,n2.b*.5+n1.r*.5)); cc=mix(du*(.55+2.2*lum),col*.9,smoothstep(900.,5000.,dist)*.6); bt=smoothstep(.04,.30,built+(n1.g-.5)*.12); }
+    base=mix(base,uNet>.5?cc:mix(cc,col*1.1,.22+.3*uHi),bt*.86*mix(1.,1.-smoothstep(900.,4200.,dist),uHi*(1.-uNet))); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
   // --- mown grass inside the fence of the one airfield that is drawn in full
   if(uApB.y>uApB.x){ vec3 q=vP-uApO; float s=dot(q,uApF), x=dot(q,uApR), e=max(max(uApB.x-s,s-uApB.y),max(uApB.z-x,x-uApB.w)), k=1.-smoothstep(-30.,90.,e+(n1.r-.5)*120.); if(k>0.){ vec3 g=mix(vec3(.098,.092,.048),vec3(.058,.080,.030),smoothstep(.36,.66,n1.g*.5+n2.r*.5))*(.82+.36*n3.g); base=mix(base,g,k); bt*=1.-k; crop*=1.-k; dn=mix(dn,(n2.rg-.5)*.3*near2,k); rough=mix(rough,.95,k); } }
   // --- winter: snow lies on everything flat; bunds, roads, bare hedges and steep rock show through
@@ -88,7 +89,7 @@ export class Terrain {
   constructor(renderer, scene, shared, airports, opt = {}) {
     this.r = renderer; this.scene = scene; this.group = new T.Group(); scene.add(this.group); this.idx = gridIndex(); this.uv = gridUv(); this.nodes = new Map(); this.tex = new Map(); this.inflight = 0; this.maxZ = opt.maxZ || 15; this.detail = 2.1; this.frame = 0; this.drawn = []; this.onLeaf = null; this.onDrop = null; this.queue = []; this.pending = 0;
     const tx = () => ({ value: null }), v3 = () => ({ value: new T.Vector3() });
-    this.local = { tNrm: tx(), tCol: tx(), tCov: tx(), tNtl: tx(), uTC: v3(), uTV: v3(), uF0: v3(), uF1: v3(), uF2: v3(), uF3: v3(), uF4: v3(), uF5: v3(), uSea: { value: 0 }, uCosL: { value: 1 }, uFarm: { value: 0 }, uHi: { value: 0 }, uSnow: { value: 4150 } };
+    this.local = { tNrm: tx(), tCol: tx(), tCov: tx(), tNtl: tx(), uTC: v3(), uTV: v3(), uF0: v3(), uF1: v3(), uF2: v3(), uF3: v3(), uF4: v3(), uF5: v3(), uSea: { value: 0 }, uCosL: { value: 1 }, uFarm: { value: 0 }, uNet: { value: 0 }, uHi: { value: 0 }, uSnow: { value: 4150 } };
     this.u = { ...shared, ...this.local, uApO: { value: new T.Vector3() }, uApF: { value: new T.Vector3() }, uApR: { value: new T.Vector3() }, uApB: { value: new T.Vector4() }, tNoise: tx(), tField: tx(), tCity: tx(), tCanopy: tx(), tLights: tx(), tOc0: tx(), tOc1: tx(), tOc2: tx(), uOcS: { value: new T.Vector4(.4, .4, .4, 1) }, uCenter: v3(), uSeason: { value: 0 } };
     this.mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: this.u });
     this.white = new T.DataTexture(new Uint8Array([20, 40, 50, 255]), 1, 1); this.white.needsUpdate = true; this.zero = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); this.zero.needsUpdate = true;
@@ -122,7 +123,7 @@ export class Terrain {
     let [z, x, y] = t, first = true; while (z >= 3) { const k = kind + K(z, x, y); let e = this.tex.get(k); if (!e && (first || z === 3 || z === 5)) { e = { st: 1, t: 0 }; this.tex.set(k, e); this.send({ t: 'tex', id: k, k: kind, z, x, y }); } if (e) { e.t = this.frame; if (e.st === 2) return [e, z, x, y]; } first = false; z--; x >>= 1; y >>= 1; } return null;
   }
   bind(n) {
-    const u = this.local, f = (o, s, q) => { const k = 2 ** (s - n.z); o.value.set((n.x * k) % 1, (n.y * k) % 1, k); }; u.tNrm.value = n.nrm; u.uSea.value = n.sea ? 1 : 0; u.uCosL.value = n.cosl; u.uFarm.value = n.lat > 43 ? 1 : 0;
+    const u = this.local, f = (o, s, q) => { const k = 2 ** (s - n.z); o.value.set((n.x * k) % 1, (n.y * k) % 1, k); }; u.tNrm.value = n.nrm; u.uSea.value = n.sea ? 1 : 0; u.uCosL.value = n.cosl; u.uFarm.value = n.lat > 43 ? 1 : 0; u.uNet.value = this.net && this.net(n) ? 1 : 0;
     f(u.uF0, 12); f(u.uF1, 14); f(u.uF2, 18); f(u.uF3, 18); f(u.uF4, 20); f(u.uF5, 21);
     const s = (t, o) => { const k = 2 ** (t[1] - n.z); o.value.set(n.x * k - t[2], n.y * k - t[3], k); };
     const c = n.ct && this.getTex('c', n.ct), v = n.cv && this.getTex('v', n.cv); if (c) { u.tCol.value = c[0].a; s(c, u.uTC); u.uHi.value = c[1] >= 11 ? 1 : c[1] === 10 ? .8 : c[1] === 9 ? .5 : 0; } else { u.tCol.value = this.white; u.uHi.value = 0; } if (v) { u.tCov.value = v[0].a; u.tNtl.value = v[0].b; s(v, u.uTV); } else { u.tCov.value = this.zero; u.tNtl.value = this.zero; }
