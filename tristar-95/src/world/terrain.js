@@ -2,7 +2,7 @@
 import * as T from '../../lib/three.module.min.js';
 import { C, D2R, latOf, lonOf, mercX, mercY, ecef, enu, clamp, R } from '../geo.js';
 import { ATM } from '../fx/atmosphere.js';
-import { CLOUD } from '../fx/clouds.js';
+import { CLOUD } from '../fx/clouds.js'; import { AREAGL } from './area.js';
 export const GBUF = /* glsl */`
 layout(location=0) out highp vec4 oCol; layout(location=1) out highp vec4 oG;
 vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); }
@@ -10,7 +10,8 @@ vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.
 export const SHADOW = /* glsl */`
 uniform sampler2D uShMap; uniform mat4 uShMat; uniform float uShOn;
 float unpackD(vec4 v){ return dot(v,vec4(255./256.,255./65536.,255./16777216.,1./16777216.)); }
-float acShadow(vec3 wp){ if(uShOn<.5) return 1.; vec4 s=uShMat*vec4(wp,1.); vec3 p=s.xyz/s.w; if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.||p.z<0.) return 1.; float r=0.; vec2 px=1.2/vec2(textureSize(uShMap,0)); bool rv=uShOn>1.5; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ float d=unpackD(texture(uShMap,p.xy+vec2(x,y)*px)); r+=rv?step(d,p.z+.0008):step(p.z-.0008,d); } return r/9.; }
+`+AREAGL+/* glsl */`float acShadow1(vec3 wp){ if(uShOn<.5) return 1.; vec4 s=uShMat*vec4(wp,1.); vec3 p=s.xyz/s.w; if(p.x<.002||p.x>.998||p.y<.002||p.y>.998||p.z>1.||p.z<0.) return 1.; float r=0.; vec2 px=1.2/vec2(textureSize(uShMap,0)); bool rv=uShOn>1.5; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ float d=unpackD(texture(uShMap,p.xy+vec2(x,y)*px)); r+=rv?step(d,p.z+.0008):step(p.z-.0008,d); } return r/9.; }
+float acShadow(vec3 wp){ return acShadow1(wp)*areaSh(wp); }
 `;
 const VS = /* glsl */`
 in vec3 position; in vec2 uv; uniform mat4 modelViewMatrix, projectionMatrix, modelMatrix; out vec2 vUv; out vec3 vP;

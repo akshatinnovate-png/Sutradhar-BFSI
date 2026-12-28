@@ -4,6 +4,7 @@ import { Atmosphere } from './fx/atmosphere.js';
 import { Clouds } from './fx/clouds.js';
 import { Pipeline } from './fx/post.js';
 import { Terrain } from './world/terrain.js';
+import { Area, AREA } from './world/area.js';
 import { ecef, enu, geodetic, D2R, clamp, lerp, smooth, R } from './geo.js';
 export const WEATHER = {
   winter: { cover: .2, base: 4300, top: 6200, density: .8, cirrus: .45, haze: .6, fog: .13, wind: 3, turb: .12, snow: 1 },
@@ -32,7 +33,7 @@ export class Engine {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: !opt.noRev, stencil: false }); r.autoClear = false; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;
     this.scene = new T.Scene(); this.fx = new T.Scene(); this.fx.matrixWorldAutoUpdate = true; this.cam = new T.PerspectiveCamera(55, 1, 1, 1.2e6); this.scene.add(this.cam);
     this.atm = new Atmosphere(r); this.clouds = new Clouds(r, this.atm); this.pipe = new Pipeline(r, this.atm, this.clouds);
-    this.shared = { ...this.atm.u, ...this.clouds.su, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uShMap: { value: null }, uShMat: { value: new T.Matrix4() }, uShOn: { value: 0 } };
+    this.shared = { ...this.atm.u, ...this.clouds.su, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uWind: { value: 1 }, uShMap: { value: null }, uShMat: { value: new T.Matrix4() }, uShOn: { value: 0 }, ...AREA.U }; AREA.on = true; this.area = new Area(r);
     this.terrain = new Terrain(r, this.scene, this.shared, airports, opt);
     this.sun = new T.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; const c = this.sun.shadow; c.mapSize.set(2048, 2048); c.camera.left = c.camera.bottom = -48; c.camera.right = c.camera.top = 48; c.camera.near = 1; c.camera.far = 400; c.bias = r.capabilities.reversedDepthBuffer ? .0004 : -.0004; c.normalBias = .06; this.scene.add(this.sun, this.sun.target);
     this.hemi = new T.HemisphereLight(0xffffff, 0x888888, 1); this.scene.add(this.hemi);
@@ -51,7 +52,7 @@ export class Engine {
   }
   setWeather(k) { this.wxT = { rain: 0, snow: 0, fall: 0, ...WEATHER[k] }; this.wxName = k; }
   update(dt) {
-    this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5), win = this.clouds.su.uWin.value; for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, t[i], k);
+    this.dt = dt; this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5), win = this.clouds.su.uWin.value; for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, t[i], k);
     const r = Math.hypot(...this.camE), alt = r - R; this.alt = alt; this.up.set(this.camE[0] / r, this.camE[1] / r, this.camE[2] / r); this.sunFrom(this.date); const mu = this.sunDir.dot(this.up); this.mu = mu;
     if ((this.gn = (this.gn || 0) + 1) % 40 === 1 && this.terrain) { const g = geodetic(this.camE); let m = 1e9; for (const [a, b] of [[0, 0], [.05, 0], [-.05, 0], [0, .06], [0, -.06]]) { const h = this.terrain.heightAt(g.lat + a, g.lon + b); if (this.terrain.hz) m = Math.min(m, h); } this.gT = m < 1e8 ? Math.max(0, m) : 0; } { const u = this.clouds.u.uGnd; u.value = this.time < 3 ? this.gT || 0 : lerp(u.value, this.gT || 0, 1 - Math.exp(-dt * .25)); } this.clouds.setCamera(this.camE, this.up, alt, w, dt); this.atm.update(dt, alt, this.up, this.sunDir, w.haze);
     this.veil = 1 - .93 * smooth(.85, 1.15, w.cover) * smooth(w.top, w.base, alt); const night = smooth(.02, -.12, mu); this.night = night; const amb = this.atm.ambient, s = this.shared; const moon = night * .0022; s.uAmb.value.setRGB(amb.r + moon * .7, amb.g + moon * .85, amb.b + moon * 1.2); s.uSunC.value.copy(this.atm.sunCol); const gry = smooth(.4, .95, w.cover) * smooth(w.top + 200, w.base, alt); if (gry > .01) { const a = s.uAmb.value, l = (a.r + a.g + a.b) / 3 * 1.1, q = gry * .8; a.r = lerp(a.r, l, q); a.g = lerp(a.g, l, q); a.b = lerp(a.b, l * 1.03, q); } if (win > 0) { const k = .075 * win * Math.max(0, mu) * (.35 + .65 * this.veil), c = s.uSunC.value; s.uAmb.value.r += c.r * k; s.uAmb.value.g += c.g * k; s.uAmb.value.b += c.b * k; } /* light thrown back up by the snow */ s.uTime.value = this.time; s.uNight.value = smooth(.06, -.06, mu); s.uWind.value = clamp(.45 + w.wind / 12, .4, 1.7);
@@ -66,6 +67,7 @@ export class Engine {
   draw(cockpit, ccam) {
     const c = this.cam; c.position.set(0, 0, 0); c.updateMatrixWorld(true); this.r.info.reset(); this.terrain.update(this.camE, this.alt);
     if (this.anchor) { this.sun.target.position.copy(this.anchor); this.sun.position.copy(this.anchor).addScaledVector(this.sunDir, 200); this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld(); this.sun.visible = this.mu > -.06; const m = this.sun.shadow.map; this.shared.uShOn.value = m && this.sun.visible ? this.sun.shadow.camera.reversedDepth ? 2 : 1 : 0; if (m) { this.shared.uShMap.value = m.texture; this.sun.shadow.updateMatrices(this.sun); this.shared.uShMat.value.copy(this.sun.shadow.matrix); } } else this.shared.uShOn.value = 0;
+    { const f = this.fwd || (this.fwd = new T.Vector3()); this.area.update(this.scene, this.camE, this.sunDir, this.up, f.set(0, 0, -1).applyQuaternion(c.quaternion), !!this.airfield, this.q.shadow, this.dt || .016); }
     const p = this.sunDir.clone().multiplyScalar(1000).project(c); const fw = new T.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sunDir), vis = fw > .1 && Math.abs(p.x) < 1.25 && Math.abs(p.y) < 1.25 ? 1 : 0; const hz = -Math.sqrt(2 * Math.max(this.alt, 1) / R); let tgt = vis * smooth(hz - .012, hz + .02, this.mu) * (this.sunOcc ? 0 : 1) * (1 - .8 * smooth(.3, .9, this.wx.cover) * (this.alt < this.wx.base ? 1 : 0)); this.sunScreen.set(p.x * .5 + .5, p.y * .5 + .5, lerp(this.sunScreen.z, tgt, .15), 0);
     this.pipe.render(this.scene, c, this.camE, this.fx, cockpit, ccam, { exposure: this.exposure, tint: this.tint, ana: this.ana, grain: this.grain, time: this.time, sunScreen: this.sunScreen, g: this.g });
   }

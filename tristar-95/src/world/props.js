@@ -1,9 +1,10 @@
 import * as T from '../../lib/three.module.min.js';
-import { SMOG } from '../fx/lightsky.js';
+import { SMOG } from '../fx/lightsky.js'; import { AREA, AREAGL } from './area.js';
 /** adds the G-buffer output every opaque material must write */
 export function patch(m, fn) {
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, SMOG); s.fragmentShader = s.fragmentShader.replace('void main() {', 'layout(location = 1) out highp vec4 gBufOut;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gBufOut = vec4(0.0, 0.0, 0.0, 1.0);'); if (fn) fn(s); }; if (fn) m.customProgramCacheKey = () => fn.key || fn.toString().slice(0, 200); return m;
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, SMOG); s.fragmentShader = s.fragmentShader.replace('void main() {', 'layout(location = 1) out highp vec4 gBufOut;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gBufOut = vec4(0.0, 0.0, 0.0, 1.0);'); if (fn) fn(s); if (AREA.on) { Object.assign(s.uniforms, AREA.U); s.fragmentShader = AREAGL + s.fragmentShader.replace('#include <lights_fragment_begin>', CHUNK()); } }; if (fn) m.customProgramCacheKey = () => fn.key || fn.toString().slice(0, 200); return m;
 }
+const CHUNK = () => 'float areaK=areaSh(-vViewPosition*mat3(viewMatrix));\n' + T.ShaderChunk.lights_fragment_begin.replace('RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\t}\n\t#pragma unroll_loop_end\n#endif\n#if ( NUM_RECT_AREA', '#if UNROLLED_LOOP_INDEX < 1\n directLight.color*=areaK;\n#endif\nRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );\n\t}\n\t#pragma unroll_loop_end\n#endif\n#if ( NUM_RECT_AREA');
 const std = o => patch(new T.MeshStandardMaterial(o)); let MM;
 /** simplified period airliners for the aprons: loft body + swept surfaces */
 export function parkedJet(kind, r) {
