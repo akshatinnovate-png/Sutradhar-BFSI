@@ -6,6 +6,7 @@ import { Pipeline } from './fx/post.js';
 import { Terrain } from './world/terrain.js';
 import { ecef, enu, D2R, clamp, lerp, smooth, R } from './geo.js';
 export const WEATHER = {
+  valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .75, fog: 0, wind: 4, turb: .15 },
   clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, turb: .1 },
   fair: { cover: .34, base: 1300, top: 4200, density: 1, cirrus: .4, haze: 2.4, fog: 0, wind: 6, turb: .25 },
   monsoon: { cover: .66, base: 850, top: 9500, density: 1.35, cirrus: .8, haze: 3.4, fog: .12, wind: 13, turb: .8, rain: 1 },

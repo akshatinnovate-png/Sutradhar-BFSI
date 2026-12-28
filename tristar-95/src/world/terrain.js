@@ -20,7 +20,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 ` + GBUF + ATM + CLOUD + SHADOW + /* glsl */`
 in vec2 vUv; in vec3 vP;
 uniform sampler2D tNrm,tCol,tCov,tNtl,tNoise,tField,tCity,tCanopy,tLights; uniform sampler2DArray tOc0,tOc1,tOc2;
-uniform vec3 uTC,uTV; uniform vec3 uF0,uF1,uF2,uF3,uF4,uF5; uniform float uSea,uCosL,uFarm; uniform vec3 uCenter; 
+uniform vec3 uTC,uTV; uniform vec3 uF0,uF1,uF2,uF3,uF4,uF5; uniform float uSea,uCosL,uFarm,uHi,uSnow; uniform vec3 uCenter; 
 uniform vec3 uAmb,uSunC; uniform float uTime,uNight,uWind; uniform vec4 uOcS; uniform float uSeason;
 vec2 at(vec3 f){ return f.xy+vUv*f.z; }
 vec3 rnm(vec3 n,vec2 d){ return normalize(vec3(n.xy+d*n.z,n.z)); }
@@ -37,21 +37,21 @@ void main(){
   float tree=clamp(cv.r*1.15,0.,1.), crop=clamp(cv.g*1.1,0.,1.), built=cv.a;
   vec3 col=c; float rough=.94, spec=.03; vec2 dn=vec2(0.);
   // macro break-up of the ~1 km source pixels
-  col*=mix(1.,.62+.76*n0.r,.55*near1+.2); col*=mix(1.,.7+.6*n1.g,.5*near1);
+  col*=mix(1.,.62+.76*n0.r,(.55*near1+.2)*(1.-uHi)); col*=mix(1.,.7+.6*n1.g,.5*near1*(1.-uHi*.75));
   // --- grass / bare soil / sand
   float bare=(1.-green)*(1.-snow); vec3 soil=col*mix(vec3(1.),vec3(1.12,.97,.82),n1.b); vec3 grass=mix(col,vec3(.075,.105,.030)*(.7+lum*4.),.35*green); vec3 base=mix(grass,soil,bare);
   base*=mix(1.,.72+.56*n2.r,near2*.8); base*=mix(1.,.66+.68*n3.g,near3); dn+=(n2.rg-.5)*.35*near2+(n4.rg-.5)*.7*near3;
   // --- cultivated land: parcels, bunds, furrows
   if(crop>.02&&near1>.0){ vec4 f=uFarm>.5?texture(tField,at(uF0)*.5):texture(tField,at(uF1)); vec3 g=col*vec3(.78,1.22,.62)+vec3(-.004,.012,-.004), y=col*vec3(1.45,1.22,.72)+vec3(.02,.012,0.), b=col*vec3(1.05,.86,.70);
-    vec3 p=f.r<.42?g:(f.r<.68?y:b); p*=.78+.44*f.b; p*=1.+(f.a-.5)*.25*near2; p=mix(p,vec3(.05,.065,.025),(1.-smoothstep(.12,.45,f.g))*.65); float k=smoothstep(.25,.6,crop+(n1.a-.5)*.5)*near1; base=mix(base,p,k*.9); dn+=vec2((f.a-.5)*.3)*near2*k; }
+    vec3 p=f.r<.42?g:(f.r<.68?y:b); p*=.78+.44*f.b; p*=1.+(f.a-.5)*.25*near2; p=mix(p,vec3(.05,.065,.025),(1.-smoothstep(.12,.45,f.g))*.65); float k=smoothstep(.25,.6,crop+(n1.a-.5)*.5)*near1; p=mix(p,col*(.72+.62*f.b)*mix(.62,1.,smoothstep(.12,.45,f.g)),uHi*.86); base=mix(base,p,k*.9*mix(1.,1.-smoothstep(1500.,7000.,dist),uHi)); dn+=vec2((f.a-.5)*.3)*near2*k; }
   // --- forest canopy
-  float tm=smoothstep(.30,.62,tree+(n1.r-.5)*.55+(n0.b-.5)*.25); vec4 cn=texture(tCanopy,at(uF2)); { vec3 t=mix(col,vec3(.028,.052,.018),.45)*(.55+.9*mix(.5,cn.b,near2)); t*=mix(vec3(1.),mix(vec3(.8,.9,.8),vec3(1.25,1.12,.7),cn.a),near2*.6); base=mix(base,t,tm); dn=mix(dn,(cn.rg*2.-1.)*1.3*near2,tm); ao*=mix(1.,.55+.55*cn.b,tm*near2); }
+  float tm=smoothstep(.30,.62,tree+(n1.r-.5)*.55+(n0.b-.5)*.25); vec4 cn=texture(tCanopy,at(uF2)); { vec3 t=mix(col,vec3(.028,.052,.018),.45)*(.55+.9*mix(.5,cn.b,near2)); t*=mix(vec3(1.),mix(vec3(.8,.9,.8),vec3(1.25,1.12,.7),cn.a),near2*.6); t=mix(t,col*(.50+1.0*mix(.5,cn.b,near2)),uHi*.80); base=mix(base,t,tm); dn=mix(dn,(cn.rg*2.-1.)*1.3*near2,tm); ao*=mix(1.,.55+.55*cn.b,tm*near2); }
   // --- rock faces with strata
-  float hgt=uCamAlt+dot(vP,uCUp); float rk=smoothstep(.16,.34,slope+(n2.g-.5)*.12*near2+(n1.g-.5)*.10)*(1.-tm*.75); { float st=.5+.5*sin(hgt*.09+n1.r*9.+n2.r*3.); vec3 r=mix(vec3(lum),col,.7)*(.62+.45*st)*(.7+.6*n2.b); base=mix(base,mix(r,base,snow*.35),rk*(.85-.45*snow)); dn+=(n2.ba-.5)*1.1*rk*near2; }
+  float hgt=uCamAlt+dot(vP,uCUp)+dist*dist/12742000.; snow=max(snow,uHi*smoothstep(uSnow-150.,uSnow+420.,hgt+(n1.r-.5)*500.+(n0.b-.5)*500.-slope*900.)); float rk=smoothstep(.16,.34,slope+(n2.g-.5)*.12*near2+(n1.g-.5)*.10)*(1.-tm*.75); { float st=.5+.5*sin(hgt*.09+n1.r*9.+n2.r*3.); vec3 r=mix(vec3(lum),col,.7)*(.62+.45*st)*(.7+.6*n2.b); r=mix(r,col*(.80+.30*st)*(.72+.56*n2.b),uHi*.8); base=mix(base,mix(r,base,snow*.35),rk*(.85-.45*snow)*(1.-.35*uHi)); dn+=(n2.ba-.5)*1.1*rk*near2; }
   // --- snow
-  { vec3 sn=vec3(.78,.81,.86)*(.9+.1*n1.r); base=mix(base,sn,snow*(1.-rk*.75)); rough=mix(rough,.6,snow); }
+  { vec3 sn=vec3(.78,.81,.86)*(.9+.1*n1.r); base=mix(base,mix(sn,col*1.12,uHi*.45),snow*(1.-rk*.75*(1.-uHi*.5))); rough=mix(rough,.6,snow); }
   // --- towns
-  float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); base=mix(base,mix(cc,col*1.1,.22),bt*.86); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
+  float bt=smoothstep(.10,.55,built+(n1.g-.5)*.35); if(bt>.001){ vec4 ct=texture(tCity,at(uF2)*1.0); vec3 cc=ct.rgb*ct.rgb*.62; vec3 av=vec3(.115,.105,.088); cc=mix(av,cc,1.-smoothstep(5000.,16000.,dist)); cc=mix(cc,col*(.55+1.5*dot(cc,vec3(3.))),uHi*.72*(1.-near3)); base=mix(base,mix(cc,col*1.1,.22+.3*uHi),bt*.86*mix(1.,1.-smoothstep(900.,4200.,dist),uHi)); dn*=1.-bt; rough=mix(rough,.85,bt); ao=mix(ao,1.,bt*.5); }
   vec3 nrm=rnm(nt,dn*.55); float shC=cloudShade(vP,uSunDir), shA=acShadow(vP), sunUp=smoothstep(-.02,.06,dot(up,uSunDir));
   vec3 L=vec3(dot(uSunDir,E),dot(uSunDir,N0),dot(uSunDir,up)); float ndl=max(0.,dot(nrm,L)); vec3 sun=uSunC*shC*shA*sunUp;
   vec3 W=normalize(E*nrm.x+N0*nrm.y+up*nrm.z);
@@ -81,13 +81,13 @@ function gridUv() { const w = N + 1, u = new Float32Array((w * w + 4 * w) * 2); 
 const K = (z, x, y) => z + '/' + x + '/' + y;
 export class Terrain {
   constructor(renderer, scene, shared, airports, opt = {}) {
-    this.r = renderer; this.scene = scene; this.group = new T.Group(); scene.add(this.group); this.idx = gridIndex(); this.uv = gridUv(); this.nodes = new Map(); this.tex = new Map(); this.inflight = 0; this.maxZ = 15; this.detail = 2.1; this.frame = 0; this.drawn = []; this.onLeaf = null; this.onDrop = null; this.queue = []; this.pending = 0;
+    this.r = renderer; this.scene = scene; this.group = new T.Group(); scene.add(this.group); this.idx = gridIndex(); this.uv = gridUv(); this.nodes = new Map(); this.tex = new Map(); this.inflight = 0; this.maxZ = opt.maxZ || 15; this.detail = 2.1; this.frame = 0; this.drawn = []; this.onLeaf = null; this.onDrop = null; this.queue = []; this.pending = 0;
     const tx = () => ({ value: null }), v3 = () => ({ value: new T.Vector3() });
-    this.local = { tNrm: tx(), tCol: tx(), tCov: tx(), tNtl: tx(), uTC: v3(), uTV: v3(), uF0: v3(), uF1: v3(), uF2: v3(), uF3: v3(), uF4: v3(), uF5: v3(), uSea: { value: 0 }, uCosL: { value: 1 }, uFarm: { value: 0 } };
+    this.local = { tNrm: tx(), tCol: tx(), tCov: tx(), tNtl: tx(), uTC: v3(), uTV: v3(), uF0: v3(), uF1: v3(), uF2: v3(), uF3: v3(), uF4: v3(), uF5: v3(), uSea: { value: 0 }, uCosL: { value: 1 }, uFarm: { value: 0 }, uHi: { value: 0 }, uSnow: { value: 4150 } };
     this.u = { ...shared, ...this.local, tNoise: tx(), tField: tx(), tCity: tx(), tCanopy: tx(), tLights: tx(), tOc0: tx(), tOc1: tx(), tOc2: tx(), uOcS: { value: new T.Vector4(.4, .4, .4, 1) }, uCenter: v3(), uSeason: { value: 0 } };
     this.mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: this.u });
     this.white = new T.DataTexture(new Uint8Array([20, 40, 50, 255]), 1, 1); this.white.needsUpdate = true; this.zero = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); this.zero.needsUpdate = true;
-    this.base = new URL('../../data/world/', import.meta.url).href; const nW = opt.workers || Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
+    this.base = new URL(opt.data || '../../data/world/', import.meta.url).href; const nW = opt.workers || Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
     this.live = false; let rdy = 0;
     this.ready = new Promise(res => { for (let i = 0; i < nW; i++) { const w = new Worker(new URL('./terrain.worker.js', import.meta.url), { type: 'module' }); w.load = 0; w.onmessage = e => { const m = e.data; if (m.t === 'ready') { this.bounds = m.bounds; if (++rdy === nW) res(); } else this.msg(w, m); }; w.onerror = e => console.error('terrain worker', e.message); w.postMessage({ t: 'init', base: this.base, ap: airports, live: opt.live }); this.workers.push(w); } });
     this.texReady = new Promise(res => { const w = new Worker(new URL('./textures.worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: m }) => { if (m.k === 'done') { w.terminate(); res(); return; } this.detailTex(m); }; w.postMessage(0); });
@@ -120,7 +120,7 @@ export class Terrain {
     const u = this.local, f = (o, s, q) => { const k = 2 ** (s - n.z); o.value.set((n.x * k) % 1, (n.y * k) % 1, k); }; u.tNrm.value = n.nrm; u.uSea.value = n.sea ? 1 : 0; u.uCosL.value = n.cosl; u.uFarm.value = n.lat > 43 ? 1 : 0;
     f(u.uF0, 12); f(u.uF1, 14); f(u.uF2, 18); f(u.uF3, 18); f(u.uF4, 20); f(u.uF5, 21);
     const s = (t, o) => { const k = 2 ** (t[1] - n.z); o.value.set(n.x * k - t[2], n.y * k - t[3], k); };
-    const c = n.ct && this.getTex('c', n.ct), v = n.cv && this.getTex('v', n.cv); if (c) { u.tCol.value = c[0].a; s(c, u.uTC); } else u.tCol.value = this.white; if (v) { u.tCov.value = v[0].a; u.tNtl.value = v[0].b; s(v, u.uTV); } else { u.tCov.value = this.zero; u.tNtl.value = this.zero; }
+    const c = n.ct && this.getTex('c', n.ct), v = n.cv && this.getTex('v', n.cv); if (c) { u.tCol.value = c[0].a; s(c, u.uTC); u.uHi.value = c[1] >= 11 ? 1 : c[1] === 10 ? .8 : c[1] === 9 ? .5 : 0; } else { u.tCol.value = this.white; u.uHi.value = 0; } if (v) { u.tCov.value = v[0].a; u.tNtl.value = v[0].b; s(v, u.uTV); } else { u.tCov.value = this.zero; u.tNtl.value = this.zero; }
     this.mat.uniformsNeedUpdate = true;
   }
   node(z, x, y) { const k = K(z, x, y); let n = this.nodes.get(k); if (!n) { const lat = latOf((y + .5) / 2 ** z), lon = lonOf((x + .5) / 2 ** z), cosl = Math.cos(lat * D2R); n = { k, z, x, y, st: 0, lat, lon, cosl, size: C / 2 ** z * cosl, c0: ecef(lat, lon, 0), used: 0 }; this.nodes.set(k, n); } n.used = this.frame; return n; }

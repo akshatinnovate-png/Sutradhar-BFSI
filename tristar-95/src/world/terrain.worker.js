@@ -6,7 +6,7 @@ const cr = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c -
 
 /** loads the elevation tiles touching a chunk, returns bicubic sampler in global mercator pixel space */
 async function sampler(z, x, y) {
-  const want = Math.max(3, Math.min(z - 1 < 3 ? 3 : z - 1, S.live ? 12 : 10)); const d = z - want, P = [];
+  const want = Math.max(3, Math.min(z - 1 < 3 ? 3 : z - 1, S.live ? 12 : S.maxD)); const d = z - want, P = [];
   const s = 2 ** want * 256, u0 = x / 2 ** z * s, v0 = y / 2 ** z * s, w = s / 2 ** z, T = [];
   const ta = Math.floor((u0 - 4) / 256), tb = Math.floor((u0 + w + 4) / 256), tc = Math.floor((v0 - 4) / 256), td = Math.floor((v0 + w + 4) / 256);
   for (let b = tc; b <= td; b++) for (let a = ta; a <= tb; a++) P.push(S.demTile(want, a, b).then(t => { T.push([a, b, t]); }));
@@ -50,7 +50,7 @@ function detail(mx, my, lam, minLam, rel) {
 async function build(m) {
   const { z, x, y } = m, k = 2 ** z, q = m.grid || H; await S.ensure(z, x, y);
   const f = await sampler(z, x, y);
-  const cz = Math.min(z, 8), cs = z - cz, cf = S.find('v', cz, x >> cs, y >> cs), cv = cf ? await S.covTile(cf[0], cf[1], cf[2]) : null;
+  const cz = Math.min(z, S.text ? 13 : 8), cs = z - cz, cf = S.find('v', cz, x >> cs, y >> cs), cv = cf ? await S.covTile(cf[0], cf[1], cf[2]) : null;
   const lat0 = latOf((y + .5) / k), lon0 = lonOf((x + .5) / k), cosl = Math.cos(lat0 * D2R), size = C / k * cosl, step = size / H, W = H + 3;
   const g = new Float32Array(W * W), wat = new Float32Array(W * W), tv = [0, 0, 0, 0];
   const cov = (u, v) => { // bilinear land cover
@@ -59,18 +59,18 @@ async function build(m) {
     const a = X | 0, b = Y | 0, fx = X - a, fy = Y - b, o = (b * 258 + a) * 4, D = cv.rgba;
     for (let i = 0; i < 4; i++) tv[i] = ((D[o + i] * (1 - fx) + D[o + 4 + i] * fx) * (1 - fy) + (D[o + 1032 + i] * (1 - fx) + D[o + 1036 + i] * fx) * fy) / 255; return tv;
   };
-  const near = AP.filter(a => Math.abs(a.u - (x + .5) / k) < .5 / k + a.ru && Math.abs(a.v - (y + .5) / k) < .5 / k + a.ru);
+  const deep = cf && cf[0] >= 11, near = AP.filter(a => Math.abs(a.u - (x + .5) / k) < .5 / k + a.ru && Math.abs(a.v - (y + .5) / k) < .5 / k + a.ru);
   const res = f.res * cosl, lam = Math.max(60, res * 2.2), du = 1 / k / H, eps = f.res / C;
   for (const a of near) if (a.alt == null) { // pad altitude: published elevation, else terrain at the field
     a.alt = a.e != null ? a.e : f(a.u, a.v);
   }
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
     const u = x / k + (i - 1) * du, v = y / k + (j - 1) * du; let h = f.any ? f(u, v) : 0; const c = cov(u, v);
-    const w = smooth(.35, .62, c[2] + noise2(u * C / 900, v * C / 900) * .12 + noise2(u * C / 260, v * C / 260) * .06); wat[j * W + i] = w;
+    const w = deep ? smooth(.40, .60, c[2] + noise2(u * C / 70, v * C / 70) * .05) : smooth(.35, .62, c[2] + noise2(u * C / 900, v * C / 900) * .12 + noise2(u * C / 260, v * C / 260) * .06); wat[j * W + i] = w;
     if (f.any && w < 1 && step < lam) {
       const a = f(u + eps, v), b = f(u - eps, v), d = f(u, v + eps), e = f(u, v - eps), sl = (Math.abs(a - b) + Math.abs(d - e)) * .5, cu = Math.abs(a + b + d + e - 4 * h);
       const rough = Math.min(sl * .55 + cu * .8, res * .5), rel = smooth(res * .015, res * .1, rough);
-      let amp = (rough * .55 + Math.min(1.2, res * .004)) * (1 - w); if (amp > .05) h += detail(u * C, v * C, lam, step * 2, rel) * amp;
+      let amp = (rough * (res < 90 ? .16 : .55) + Math.min(1.2, res * .004)) * (1 - w); if (amp > .05) h += detail(u * C, v * C, lam, step * 2, rel) * amp;
     }
     if (w > 0 && h < 3) h = h * (1 - w) + Math.min(h, 0) * w;
     for (const a of near) { // grade airfields flat

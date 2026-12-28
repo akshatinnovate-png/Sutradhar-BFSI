@@ -46,26 +46,29 @@ async function decodePng(buf) { // 8-bit RGB(A) terrarium PNG -> Float32 metres,
   return out;
 }
 const key = (z, x, y) => z * 1e12 + x * 1e6 + y;
+const unb64 = s => { const b = atob(s), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; };
 export class Store {
   constructor(base) { this.base = base; this.packs = new Map(); this.idx = { d: new Map(), c: new Map(), v: new Map() }; this.dem = new Map(); this.cov = new Map(); this.live = false; this.tick = 0; }
   async init() {
     const j = await (await fetch(this.base + 'index.json')).json(); this.have = new Set((j.p || []).map(a => key(6, a[0], a[1]))); this.haveH = new Set((j.h || []).map(a => key(7, a[0], a[1]))); this.bounds = j;
-    await this.pack('base.bin');
+    this.text = !!j.k; this.maxD = this.text ? 12 : 10; this.haveI = new Set((j.i || []).map(a => key(7, a[0], a[1]))); this.haveK = new Set((j.k || []).map(a => key(10, a[0], a[1]))); // text packs: base64 in a JSON string, for hosts that serve no .bin files
+    await this.pack(this.text ? 'base.pack.json' : 'base.bin');
   }
   async pack(name) {
     let p = this.packs.get(name); if (p) { return p; }
     p = (async () => {
       let r; for (let k = 0; k < 3; k++) { try { r = await fetch(this.base + name); if (r.ok) break; } catch (e) { await new Promise(f => setTimeout(f, 400 << k)); } }
       if (!r || !r.ok) return null;
-      const b = new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n)));
+      const b = this.text ? unb64(await r.json()) : new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n)));
       for (const k of 'dcv') for (const t of h[k] || []) this.idx[k].set(key(t[0], t[1], t[2]), b.subarray(4 + n + t[3], 4 + n + t[3] + t[4]));
       return true;
     })(); this.packs.set(name, p); return p;
   }
   async ensure(z, x, y) { // make sure the packs that could contain tile z/x/y are indexed
     if (z < 6) return; const s = z - 6, a = x >> s, b = y >> s, w = [];
-    if (this.have.has(key(6, a, b))) w.push(this.pack(`p/${a}_${b}.bin`));
-    if (z >= 9) { const t = z - 7, c = x >> t, d = y >> t; if (this.haveH.has(key(7, c, d))) w.push(this.pack(`h/${c}_${d}.bin`)); }
+    if (this.have.has(key(6, a, b))) w.push(this.pack(this.text ? `p/${a}_${b}.pack.json` : `p/${a}_${b}.bin`));
+    if (this.text && z >= 8) { const t = z - 7, c = x >> t, d = y >> t; if (this.haveI.has(key(7, c, d))) w.push(this.pack(`i/${c}_${d}.pack.json`)); if (z >= 11) { const e = x >> (z - 10), f = y >> (z - 10); if (this.haveK.has(key(10, e, f))) w.push(this.pack(`k/${e}_${f}.pack.json`)); } }
+    if (z >= 9 && !this.text) { const t = z - 7, c = x >> t, d = y >> t; if (this.haveH.has(key(7, c, d))) w.push(this.pack(`h/${c}_${d}.bin`)); }
     if (w.length) await Promise.all(w);
   }
   /** best available blob at or above zoom z -> [z', x', y', blob] */
