@@ -1,4 +1,5 @@
 // The first two questions of the page: which aircraft, then which airport. Only the chosen half of the game is fetched.
+import { missing, fill } from './keep.js';
 const $ = i => document.getElementById(i), lost = e => { console.error(e); $('msg').textContent = `Loading stopped: ${String(e?.message || e).slice(0, 160)}`; if (!$('again')) { const a = document.createElement('button'); a.id = 'again'; a.type = 'button'; a.className = 'go'; a.textContent = 'Try again'; a.onclick = () => location.reload(); $('load').append(a); } };
 const AT = {
   tristar: [['VABB', 'Bombay', 'Walk the airport, board and fly, or run the tower']],
@@ -17,4 +18,11 @@ function airports(ac) {
   for (const [i, n, t, to] of AT[ac]) add(n, t, () => ac !== 'tristar' ? go('kashmir', i ? { from: i, to, how: 'rwy', role: 'pilot', name: n } : null, ac) : go('bombay')); add('Back', 'Choose another aircraft', first); L.querySelector('button').focus();
 }
 for (const b of document.querySelectorAll('#pick button')) b.onclick = () => airports(b.dataset.ac);
+// the whole game, fetched once: a button until it is on the device, a line saying so afterwards
+const mb = n => Math.max(1, Math.round(n / 1e6)), keep = $('keep'), kt = $('kt'), kb = $('kb'), kp = $('kp'), here = () => { kt.textContent = 'The whole game is on this device. It opens without downloading.'; kb.hidden = kp.hidden = true; };
+let m0 = null; async function look() { try { m0 = await missing(); } catch { m0 = null; } if (!m0) return; keep.hidden = false; if (!m0.L.length) return here(); const upd = m0.left < m0.all * .6; kt.textContent = upd ? `${mb(m0.left)} MB is new or not here yet.` : 'Download once, then the game opens from this device every time.'; kb.textContent = upd ? `Download the rest, ${mb(m0.left)} MB` : `Download the game, ${mb(m0.all)} MB`; kb.hidden = false; }
+kb.onclick = async () => { kb.hidden = true; kp.hidden = false; let last = 0; try { await fill((n, all) => { kp.value = n / all; const p = mb(n); if (p !== last) { last = p; kt.textContent = `${p} of ${mb(all)} MB. Leave this page open; what has arrived is kept if you stop.`; } }); here(); } catch (e) { kt.textContent = `The download stopped: ${String(e?.message || e).slice(0, 120)}. What has arrived is kept.`; kp.hidden = true; kb.textContent = 'Go on'; kb.hidden = false; } };
+look();
+// as an app of its own: only where the page is not inside somebody else's frame
+if (self === top && 'serviceWorker' in navigator && isSecureContext) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.append(l); navigator.serviceWorker.register('sw.js').catch(() => { }); addEventListener('beforeinstallprompt', e => { e.preventDefault(); const b = $('inst'); b.hidden = false; keep.hidden = false; b.onclick = async () => { b.hidden = true; await e.prompt(); }; }); }
 const h = location.hash.slice(1); if (h === 'kashmir' || h === 'bombay') go(h); else if (h === 'a310') go('kashmir', null, h);

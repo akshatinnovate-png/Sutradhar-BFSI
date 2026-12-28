@@ -1,0 +1,27 @@
+// Everything under data/ is fetched once and kept on the device (IndexedDB), in the page and in its workers. data/files.json names every file with its
+// size and a short hash; only a file whose hash has changed is fetched again. Without storage (private window, disk full) the game simply uses the network.
+const ROOT = new URL('../', import.meta.url).href, W = self, net = W.fetch.bind(W); let db0, idx0, off = false;
+const done = r => new Promise((y, n) => { r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); });
+const db = () => db0 ||= new Promise((y, n) => { const r = indexedDB.open('gate5', 1), t = setTimeout(() => n(new Error('storage did not open')), 4000); r.onupgradeneeded = () => { r.result.createObjectStore('f'); }; r.onsuccess = () => { clearTimeout(t); r.result.onversionchange = () => r.result.close(); y(r.result); }; r.onerror = () => { clearTimeout(t); n(r.error); }; }).catch(() => { off = true; return null; });
+const box = async m => { const d = off ? null : await db(); return d && d.transaction('f', m).objectStore('f'); };
+async function get(k) { try { const s = await box('readonly'); return s ? await done(s.get(k)) : null; } catch { return null; } }
+async function put(k, v) { try { const s = await box('readwrite'); if (!s) return false; await done(s.put(v, k)); return true; } catch (e) { if (e?.name === 'QuotaExceededError') off = true; return false; } }
+/** the list of files; the kept copy when there is no connection */
+export const index = () => idx0 ||= (async () => { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 8000), r = await net(ROOT + 'data/files.json', { cache: 'no-cache', signal: c.signal }); if (!r.ok) throw 0; const j = await r.json(); clearTimeout(t); if (W.document) put('files.json', j); return j; } catch { return await get('files.json') || { f: {} }; } })();
+const rel = u => { const h = new URL(u, W.document ? W.document.baseURI : W.location.href).href; return h.startsWith(ROOT + 'data/') ? h.slice(ROOT.length).split(/[?#]/)[0] : null; };
+const un64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const d = atob(s), n = d.length, b = new Uint8Array(n); for (let k = 0; k < n; k++) b[k] = d.charCodeAt(k); return b; };
+/** one file from the network; given up and asked for again only when nothing at all arrives for `wait` ms */
+async function load(url, wait) { for (let i = 0; ; i++) try { const c = new AbortController(); let t; const stall = () => { clearTimeout(t); t = setTimeout(() => c.abort(), wait); }; stall(); try { const r = await net(url, { signal: c.signal }); if (!r.ok) throw new Error(`${url} ${r.status}`); const rd = r.body.getReader(), L = []; let n = 0; for (;;) { const { done: d, value } = await rd.read(); if (d) break; stall(); L.push(value); n += value.length; } const b = new Uint8Array(n); let o = 0; for (const p of L) { b.set(p, o); o += p.length; } return b; } finally { clearTimeout(t); } } catch (e) { if (i > 3) throw e; await new Promise(q => setTimeout(q, 700 << i)); } }
+/** packs are kept as the bytes they stand for, everything else as it is */
+const busy = new Map(), file = (url, wait) => { let p = busy.get(url); if (!p) { p = one(url, wait).finally(() => busy.delete(url)); busy.set(url, p); } return p; };
+async function one(url, wait = 45000) {
+  const k = rel(url), pack = url.split(/[?#]/)[0].endsWith('.pack.json'), h = k && (await index()).f[k]?.[1]; if (h) { const v = await get(k); if (v && v.h === h) return new Uint8Array(v.d); }
+  const b = await load(url, wait), o = pack ? un64(JSON.parse(new TextDecoder().decode(b))) : b; if (h) await put(k, { h, d: o.byteLength === o.buffer.byteLength ? o.buffer : o.slice().buffer }); return o;
+}
+export const bytes = (url, wait) => file(String(url), wait);
+/** plain JSON under data/ goes through the same store without its callers knowing */
+W.fetch = (u, o) => { const s = typeof u === 'string' || u instanceof URL ? String(u) : null, k = s && !o?.method && rel(s); return k && k.endsWith('.json') && !k.endsWith('.pack.json') && k !== 'data/files.json' ? file(s).then(b => new Response(b, { headers: { 'content-type': 'application/json' } })) : net(u, o); };
+/** what is still to come, in bytes; null when nothing can be kept here */
+export async function missing() { const j = await index(), s = await box('readonly'); if (!s || !Object.keys(j.f).length) return null; const L = [], have = new Map(); await new Promise((y, n) => { const r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return y(); have.set(c.key, c.value.h); c.continue(); }; r.onerror = () => n(r.error); }); let all = 0, left = 0; for (const [k, [n, h]] of Object.entries(j.f)) { all += n; if (have.get(k) !== h) { left += n; L.push(k); } } const old = [...have.keys()].filter(k => k !== 'files.json' && !j.f[k]); if (old.length) { const w = await box('readwrite'); for (const k of old) w.delete(k); } return { L, all, left }; }
+/** the whole game, once; tell(fetched, total) in bytes */
+export async function fill(tell) { const m = await missing(); if (!m) throw new Error('This browser keeps no files for the game'); try { await navigator.storage?.persist?.(); } catch { } const f = (await index()).f; let got = m.all - m.left, i = 0; tell(got, m.all); const go = async () => { while (i < m.L.length) { const k = m.L[i++]; await file(ROOT + k); if (off) throw new Error('There is no room left on this device'); got += f[k][0]; tell(got, m.all); } }; await Promise.all([go(), go(), go(), go(), go()]); }
