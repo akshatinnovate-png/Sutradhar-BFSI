@@ -33,7 +33,7 @@ export class Life {
   // ---------------------------------------------------------------- people in the seats
   /** the people library has arrived */
   people(lib) { this.lib = lib; this.begin(); }
-  begin() { if (!this.R || !this.lib || this.crowd) return; const K = this.K; this.crowd = new Crowd({ lib: this.lib, scene: K.g, probes: K.pr, patch: m => K.pr.patch(m, 0, 1), live: this.small ? 3 : 5, shells: this.small ? 4 : 7, cap: 48, made: () => { K.sm = null; } }); this.fill(); this.crew = new Service(this); K.sm = null; }
+  begin() { if (!this.R || !this.lib || this.crowd) return; const K = this.K; this.crowd = new Crowd({ lib: this.lib, scene: K.g, probes: K.pr, patch: m => K.pr.patch(m, 0, 1), live: this.small ? 3 : 8, shells: this.small ? 4 : 7, cap: 48, made: () => { K.sm = null; } }); this.fill(); this.crew = new Service(this); K.sm = null; }
   /** a new planeload. The gentleman is always in 2C; 2A is always kept free */
   fill() {
     const K = this.K, C = this.crowd, S = this.kit.S, R = this.R; if (!C) return; C.clear(); for (const q of S) { K.comfort(q, true); q.pax = null; if (!(this.me.seat?.q === q)) this.kit.setBelt(q, 'flat'); } this.pax = []; const load = (this.small ? .42 : .60) + Math.random() * (this.small ? .16 : .38), by = this.kit.by, free = q => q && !q.pax && q.key !== '2A' && q.key !== '2C' && this.me.seat?.q !== q;
