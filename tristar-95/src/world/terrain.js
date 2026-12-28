@@ -2,7 +2,7 @@
 import * as T from '../../lib/three.module.min.js';
 import { C, D2R, latOf, lonOf, mercX, mercY, ecef, enu, clamp, R } from '../geo.js';
 import { ATM } from '../fx/atmosphere.js';
-import { CLOUD } from '../fx/clouds.js'; import { AREAGL } from './area.js';
+import { CLOUD } from '../fx/clouds.js'; import { AREAGL } from './area.js'; import { hire } from '../hire.js';
 export const GBUF = /* glsl */`
 layout(location=0) out highp vec4 oCol; layout(location=1) out highp vec4 oG;
 vec2 octE(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); return n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); }
@@ -103,9 +103,10 @@ export class Terrain {
     this.mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: this.u });
     this.white = new T.DataTexture(new Uint8Array([20, 40, 50, 255]), 1, 1); this.white.needsUpdate = true; this.zero = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); this.zero.needsUpdate = true;
     this.base = new URL(opt.data || '../../data/world/', import.meta.url).href; const nW = opt.workers || Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
-    this.live = false; let rdy = 0;
-    this.ready = new Promise(res => { for (let i = 0; i < nW; i++) { const w = new Worker(new URL('./terrain.worker.js', import.meta.url), { type: 'module' }); w.load = 0; w.onmessage = e => { const m = e.data; if (m.t === 'ready') { this.bounds = m.bounds; if (++rdy === nW) res(); } else this.msg(w, m); }; w.onerror = e => console.error('terrain worker', e.message); w.postMessage({ t: 'init', base: this.base, ap: airports, live: opt.live }); this.workers.push(w); } });
-    this.texReady = new Promise(res => { const w = new Worker(new URL('./textures.worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data: m }) => { if (m.k === 'done') { w.terminate(); res(); return; } this.detailTex(m); }; w.postMessage(0); });
+    this.live = false;
+    const crew = () => hire(() => { const w = new Worker(new URL('./terrain.worker.js', import.meta.url), { type: 'module' }); w.load = 0; return w; }, { t: 'init', base: this.base, ap: airports, live: opt.live }, m => m.t === 'ready', (m, w) => { if (m.t === 'ready') { this.bounds = m.bounds; this.workers.push(w); } else this.msg(w, m); }, 'Land data', 90000);
+    this.ready = crew().then(() => { for (let i = 1; i < nW; i++) crew().catch(e => console.warn(e.message)); }); // the rest join once the first has the data
+    this.texReady = hire(() => new Worker(new URL('./textures.worker.js', import.meta.url), { type: 'module' }), 0, m => m.k === 'done', m => { if (m.k !== 'done') this.detailTex(m); }, 'Ground textures', 90000).then(w => { w.terminate(); });
   }
   detailTex(m) {
     const an = this.r.capabilities.getMaxAnisotropy(); let t;

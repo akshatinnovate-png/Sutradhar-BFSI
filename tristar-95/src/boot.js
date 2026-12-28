@@ -1,5 +1,5 @@
 // The first two questions of the page: which aircraft, then which airport. Only the chosen half of the game is fetched.
-const $ = i => document.getElementById(i), lost = e => { $('msg').textContent = 'A part of the game did not arrive. Check the connection and open the page again.'; console.error(e); };
+const $ = i => document.getElementById(i), lost = e => { console.error(e); $('msg').textContent = `Loading stopped: ${String(e?.message || e).slice(0, 160)}`; if (!$('again')) { const a = document.createElement('button'); a.id = 'again'; a.type = 'button'; a.className = 'go'; a.textContent = 'Try again'; a.onclick = () => location.reload(); $('load').append(a); } };
 const AT = {
   tristar: [['VABB', 'Bombay', 'Walk the airport, board and fly, or run the tower']],
   atr: [['VISR', 'Srinagar', 'On the runway, bound for Delhi', 'VIDP'], ['VIDP', 'Delhi', 'On the runway, bound for Srinagar', 'VISR'], ['', 'Another airport', 'Choose the route, time and weather, or start outside the terminal']]

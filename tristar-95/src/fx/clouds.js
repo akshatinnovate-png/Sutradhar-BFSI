@@ -1,7 +1,7 @@
 // Volumetric clouds, crepuscular rays and low-level haze, ray-marched at reduced resolution with temporal accumulation.
 import * as T from '../../lib/three.module.min.js';
 import { FullScreen } from './fsq.js';
-import { SKY } from './atmosphere.js';
+import { SKY } from './atmosphere.js'; import { hire } from '../hire.js';
 export const PER = [9600, 1130, 213000, 71000]; // tiling periods in metres: shape, erosion, weather, weather 2
 export const CLOUD = /* glsl */`
 uniform sampler3D tShape, tErode; uniform vec3 uO0,uO1,uO2,uO3; uniform float uCov,uBase,uTop,uDens,uCamAlt; uniform vec3 uCUp; 
@@ -55,10 +55,9 @@ export class Clouds {
       void main(){ vec4 n=texture(tNew,vUv), lo=n, hi=n, av=n; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ if(x==0&&y==0) continue; vec4 q=texture(tNew,vUv+vec2(x,y)*uPx); lo=min(lo,q); hi=max(hi,q); av+=q; } av/=9.;
         float t=texture(tDist,vUv).r; vec4 v=uProjInv*vec4(vUv*2.-1.,.5,1.); vec3 d=normalize((uView2W*vec4(normalize(v.xyz/v.w),0.)).xyz); vec4 c=uPrev*vec4(d*t+uShift,1.); vec2 uv=c.xy/c.w*.5+.5; vec4 h=texture(tHist,uv); vec4 e=(hi-lo)*.35+.004; h=clamp(h,min(lo,av)-e,max(hi,av)+e); float k=(c.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))?0.:uKeep; o=mix(mix(n,av,.35),h,k); if(any(isnan(o))||any(isinf(o))) o=vec4(0.,0.,0.,1.); }`, this.tu);
     this.hist = []; this.prevCam = null; this.ready = false; this.drift = [0, 0, 0];
-    const w = new Worker(new URL('./clouds.worker.js', import.meta.url), { type: 'module' });
-    this.loaded = new Promise(res => { w.onmessage = ({ data: m }) => {
+    this.loaded = hire(() => new Worker(new URL('./clouds.worker.js', import.meta.url), { type: 'module' }), 0, () => true, m => {
       const mk = (d, n, f) => { const t = new T.Data3DTexture(d, n, n, n); t.format = f; t.type = T.UnsignedByteType; t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
-      this.su.tShape.value = mk(m.o, m.n, T.RGFormat); this.su.tErode.value = mk(m.d, m.m, T.RedFormat); this.ready = true; w.terminate(); res(); }; w.postMessage(0); });
+      this.su.tShape.value = mk(m.o, m.n, T.RGFormat); this.su.tErode.value = mk(m.d, m.m, T.RedFormat); this.ready = true; }, 'Clouds', 90000).then(w => { w.terminate(); });
   }
   resize(w, h) {
     this.w = Math.max(2, Math.round(w * this.scale)); this.h = Math.max(2, Math.round(h * this.scale)); for (const t of [this.raw, ...this.hist]) t && t.dispose(); const o = { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter };

@@ -1,3 +1,4 @@
+import { text as grab } from '../pack.js';
 // Tile store: reads the packed 1995-era world (elevation, colour, land cover) and, where the host allows it,
 // streams full-resolution SRTM elevation from the public AWS terrain tiles.
 async function inflate(buf) {
@@ -50,16 +51,16 @@ const unb64 = s => { const b = atob(s), o = new Uint8Array(b.length); for (let i
 export class Store {
   constructor(base) { this.base = base; this.packs = new Map(); this.idx = { d: new Map(), c: new Map(), v: new Map() }; this.dem = new Map(); this.cov = new Map(); this.live = false; this.tick = 0; }
   async init() {
-    const j = await (await fetch(this.base + 'index.json')).json(); this.have = new Set((j.p || []).map(a => key(6, a[0], a[1]))); this.haveH = new Set((j.h || []).map(a => key(7, a[0], a[1]))); this.bounds = j;
+    const j = await grab(this.base + 'index.json', 20000); this.have = new Set((j.p || []).map(a => key(6, a[0], a[1]))); this.haveH = new Set((j.h || []).map(a => key(7, a[0], a[1]))); this.bounds = j;
     this.text = !!j.k; this.maxD = this.text ? 12 : 10; this.haveI = new Set((j.i || []).map(a => key(7, a[0], a[1]))); this.haveK = new Set((j.k || []).map(a => key(10, a[0], a[1]))); // text packs: base64 in a JSON string, for hosts that serve no .bin files
-    await this.pack(this.text ? 'base.pack.json' : 'base.bin');
+    if (!await this.pack(this.text ? 'base' : 'base.bin')) throw new Error('the land data did not arrive');
   }
   async pack(name) {
     let p = this.packs.get(name); if (p) { return p; }
     p = (async () => {
-      let r; for (let k = 0; k < 3; k++) { try { r = await fetch(this.base + name); if (r.ok) break; } catch (e) { await new Promise(f => setTimeout(f, 400 << k)); } }
-      if (!r || !r.ok) return null;
-      const b = this.text ? unb64(await r.json()) : new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n)));
+      let r, s; if (this.text) { try { s = name === 'base' ? (await Promise.all([0, 1, 2].map(i => grab(this.base + `base${i}.pack.json`, 20000)))).join('') : await grab(this.base + name, 20000); } catch { this.packs.delete(name); return null; } } else for (let k = 0; k < 3; k++) { try { r = await fetch(this.base + name); if (r.ok) break; } catch (e) { await new Promise(f => setTimeout(f, 400 << k)); } }
+      if (!this.text && (!r || !r.ok)) return null;
+      const b = this.text ? unb64(s) : new Uint8Array(await r.arrayBuffer()), n = new DataView(b.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n)));
       for (const k of 'dcv') for (const t of h[k] || []) this.idx[k].set(key(t[0], t[1], t[2]), b.subarray(4 + n + t[3], 4 + n + t[3] + t[4]));
       return true;
     })(); this.packs.set(name, p); return p;
