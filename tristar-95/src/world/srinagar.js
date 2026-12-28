@@ -71,7 +71,7 @@ export const SRINAGAR = {
   geo(a, s, x) { const m = a.main, [la, lo] = destination(m.a[0], m.a[1], m.hdg, s); return destination(la, lo, wrap360(m.hdg + 90), x); },
   pave(W, a, lat, lon) { const [s, x] = W.layout(a).mk([lat, lon]); if (s < -1000 || s > 4000 || x < -640 || x > 480) return false; return off(s, x) < 1.5; },
   blocked(s, x) { return s > -1500 && s < 4100 && (inside(PERI, s, x) || off(s, x) < 14 || (Math.abs(x) < 90 && s > -1000 && s < 4050) || (() => { const u = (s - TC[0]) * CT + (x - TC[1]) * ST, v = -(s - TC[0]) * ST + (x - TC[1]) * CT; return Math.abs(u) < 100 && v > -78 && v < 60; })()); },
-  stand(W, a, k) { const [s, x] = TF(-36 + clamp(k, 0, 3) * 36, 74), [la, lo] = this.geo(a, s, x); return { lat: la, lon: lo, hdg: wrap360(a.main.hdg + Math.atan2(CT, -ST) * R2D - 28), alt: a.e }; },
+  stand(W, a, k, big) { const [s, x] = big ? TF(0, 84) : TF(-36 + clamp(k, 0, 3) * 36, 74), [la, lo] = this.geo(a, s, x); return { lat: la, lon: lo, hdg: wrap360(a.main.hdg + Math.atan2(CT, -ST) * R2D - 28), alt: a.e }; },
   /** taxi line from stand one to the start of runway 13 */
   taxi: () => [[-78, -268], [-68, -178], [-44, -106], [-20, -48], [-4, -12], [30, 0], [120, 0]],
   build(W, a) { this.frm = q => W.frame(q);

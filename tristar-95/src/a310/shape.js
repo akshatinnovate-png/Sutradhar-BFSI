@@ -10,6 +10,6 @@ export const OFF = [S0 - K.sm, -(K.y0 + Y0), 0];
 export function ring(s, a, sg = 1, k = .09) { const t = top(s), b = bot(s), w = wid(s), m = (t + b) / 2, q = 1 - k / Math.max(.3, w), v = 1 - k / Math.max(.3, (t - b) / 2); return A(s, m + (t - m) * Math.cos(a) * v, w * Math.sin(a) * q * sg); }
 export const angOf = (s, h) => { const t = top(s), b = bot(s); return Math.acos(Math.min(1, Math.max(-1, (h - (t + b) / 2) / ((t - b) / 2)))); };
 // ---------------------------------------------------------------- the cabin's plan
-export const FLOOR = -.18, CKF = .20, PIT = 4.58, WY = K.wy;
+export const FLOOR = -.18, CKF = .125, PIT = 4.58, WY = K.wy;
 export const J = { s0: 7.62, p: 1.02, n: 4, z: [-2.17, -1.50, -.335, .335, 1.50, 2.17], L: 'ACDFHK', ai: .92 };
 export const Y = { s0: 12.18, p: .806, n: 23, z: [-2.30, -1.785, -.785, -.262, .262, .785, 1.785, 2.30], L: 'ABDEFGHK', ai: 1.285, r0: 5 };

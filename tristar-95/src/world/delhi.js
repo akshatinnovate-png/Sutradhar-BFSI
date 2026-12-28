@@ -42,7 +42,7 @@ export const DELHI = {
   geo(a, s, x) { const m = a.main, [la, lo] = destination(m.a[0], m.a[1], m.hdg, s); return destination(la, lo, wrap360(m.hdg + 90), x); },
   pave(Q, a, lat, lon) { const [s, x] = Q.layout(a).mk([lat, lon]); if (s < -600 || s > 4900 || x < -1700 || x > 1150) return false; return offQ(s, x) < 1.5; },
   blocked(s, x) { return inside(PERI95, s, x) || inside(FIELDS, s, x) || (Math.abs(x) < 130 && s > -1600 && s < 5300) || (s > -700 && s < 4900 && x < 1120 && x > -1400 && off(s, x) < 12); },
-  stand(Q, a, k) { const [s, x] = U1(-36 + clamp(k, 0, 3) * 36, 74), [la, lo] = this.geo(a, s, x); return { lat: la, lon: lo, hdg: wrap360(a.main.hdg + 62), alt: a.e }; },
+  stand(Q, a, k, big) { const [s, x] = big ? U1(0, 98) : U1(-36 + clamp(k, 0, 3) * 36, 74), [la, lo] = this.geo(a, s, x); return { lat: la, lon: lo, hdg: wrap360(a.main.hdg + 62), alt: a.e }; },
   taxi: () => [[3292, -440], [3322, -360], [3343, -250], [3345, -110], [3334, -36], [3300, -6], [3262, 0], [3180, 0]],
   build(Q, a) {
     this.frm = q => Q.frame(q); const g = new T.Group(), F = Q.frame(a), r = rng(1986), P = [], S = [], K = [], I = []; const at = (s, x, z = 0) => { const d = (s * s + x * x) / (2 * R); return [0, 1, 2].map(i => F.f[i] * s + F.r[i] * x + F.u[i] * (z - d)); };
