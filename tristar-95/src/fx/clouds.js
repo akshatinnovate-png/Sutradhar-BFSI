@@ -31,7 +31,7 @@ export class Clouds {
         float tmax=sky?1e9:length(v.xyz/v.w); float mu=dot(d,uCUp), c=dot(d,uSunDir), jit=fract(hash(gl_FragCoord.xy)+uJit*.61803399);
         vec3 S=vec3(0.); float Tr=1., td=0., tw=0.;
         vec2 A=shell(uBase,mu), Bt=shell(uTop,mu); vec2 G=shell(0.,mu); if(G.x>0.&&G.x<1e8) tmax=min(tmax,G.x+20000.);
-        float t0,t1; if(uCamAlt<uBase){ t0=A.y; t1=Bt.y; if(G.x>0.&&G.x<1e8&&mu<0.) t0=1e9; } else if(uCamAlt>uTop){ t0=Bt.x; t1=A.x>0.&&A.x<1e8?A.x:Bt.y; } else { t0=0.; t1=A.x>0.&&A.x<1e8?A.x:Bt.y; }
+        float t0,t1; if(uCamAlt<uBase){ t0=A.y; t1=Bt.y; if(G.x>0.&&G.x<1e8&&mu<0.) t0=1e9; } else if(uCamAlt>uTop){ t0=Bt.x>0.?Bt.x:1e9; /* above the clouds and looking up: the layer is behind the eye */ t1=A.x>0.&&A.x<1e8?A.x:Bt.y; } else { t0=0.; t1=A.x>0.&&A.x<1e8?A.x:Bt.y; }
         t1=min(min(t1,tmax),220000.); 
         if(uCov>.005&&t0<t1&&t0<1e8){ float ph=mix(hg(c,.78),hg(c,-.18),.38), ph2=mix(hg(c*.7,.4),1./(4.*PI),.5); float t=t0, dt=max(70.,t0*.022); t+=dt*jit; int em=0;
           for(int i=0;i<uSteps;i++){ if(t>=t1||Tr<.012) break; vec3 p=d*t; float alt=altOf(p), w=weather(p), base=max(60.,t*.021); float ds=w>.01?dens(p,alt,w,t<45000.):0.;
