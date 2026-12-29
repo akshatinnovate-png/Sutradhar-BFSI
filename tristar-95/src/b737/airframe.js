@@ -1,0 +1,21 @@
+// The 737-200 freighter from outside: see india/airframe.js. Its own part is the main-deck cargo door: the painted skin is really cut there, so an open door shows the deck behind it.
+import * as T from '../../lib/three.module.min.js';
+import { Airframe as Base } from '../india/airframe.js'; import * as H from './hullfit.js'; import { Buf, loft } from '../aircraft/mesh.js'; import { Ink } from '../ground/kit.js'; import { deckShell } from './load.js';
+export { DOOR, STAIR } from './hullfit.js';
+const { K, half, FLOOR, CD } = H, mix = (a, b, t) => a + (b - a) * t;
+export class Airframe extends Base {
+  constructor(o) { super(o, { ...H, kind: 'b732f', liv: 'ic', fmax: 30, legz: 2.62, chock: [[H.K.sm, 2.62]] }); this.cv = 0; this.air.C.U.m.alphaTest = .5; }
+  /** cut the skin and hang the door in it. Done once, when the ramp crew is first called */
+  hatch() {
+    if (this.cg) return; const U = this.air.C.U, m = U.m, img = m.map.image, G = img.getContext('2d'), h0 = FLOOR, h1 = FLOOR + CD.h, hs = Array.from({ length: 15 }, (_, i) => mix(h0, h1, i / 14)), ss = [CD.s0, mix(CD.s0, CD.s1, .5), CD.s1], P = (s, h, d) => [K.sm - s, K.y0 + h, -half(s, h) - d];
+    const copy = document.createElement('canvas'), [u0, v0] = U.body(CD.s0, h1, -1), [u1, v1] = U.body(CD.s1, h0, -1), px = [Math.round(u0 * img.width), Math.round((1 - v0) * img.height), Math.round((u1 - u0) * img.width), Math.round((v0 - v1) * img.height)]; copy.width = px[2]; copy.height = px[3]; copy.getContext('2d').drawImage(img, ...px, 0, 0, px[2], px[3]); const t = new T.CanvasTexture(copy); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    this.cut = v => { if (v === this.cutted) return; this.cutted = v; G.save(); if (v) { G.clearRect(...px); } else G.drawImage(copy, px[0], px[1]); G.restore(); m.map.needsUpdate = true; };
+    const at = this.cg = new T.Group(), D = new Buf(), top = P((CD.s0 + CD.s1) / 2, h1, .015), loc = p => p.map((v, i) => v - top[i]); at.position.set(...top); loft(D, ss.map(s => hs.map((h, i) => Object.assign(loc(P(s, h, .004)), { k: [(s - CD.s0) / (CD.s1 - CD.s0), i / 14] }))), { closed: false, dir: [0, 0, -1], ang: 60, uv: p => p.k }); const q = new T.Mesh(D.geo(), m.clone()); q.material.map = t; q.material.emissive.set(0); q.material.emissiveMap = q.material.roughnessMap = q.material.metalnessMap = null; q.material.roughness = .42; q.material.metalness = .1; q.material.alphaTest = 0; q.material.onBeforeCompile = m.onBeforeCompile; q.material.customProgramCacheKey = m.customProgramCacheKey;
+    const N = new Ink(); N.pen('#a9ad9c', .7, .1, .5); loft(N, ss.map(s => hs.map(h => loc(P(s, h, -.13)))), { closed: false, dir: [0, 0, 1] }); N.pen('#8d917f', .6, .3, .5); for (const s of [CD.s0, CD.s1]) loft(N, [0, -.13].map(d => hs.map(h => loc(P(s, h, d)))), { closed: false, dir: [s === CD.s0 ? 1 : -1, 0, 0] }); for (const h of [h0, h1]) loft(N, [0, -.13].map(d => ss.map(s => loc(P(s, h, d)))), { closed: false, dir: [0, h === h0 ? -1 : 1, 0] });
+    for (let i = 0; i <= 7; i++) { const s = mix(CD.s0 + .08, CD.s1 - .08, i / 7); N.pen('#b6baa8', .55, .3, .6); loft(N, [-.03, .03].map(d => hs.map(h => loc(P(s + d, h, -.19)))), { closed: false, dir: [0, 0, 1] }); for (const d of [-.03, .03]) loft(N, [-.13, -.19].map(k => hs.map(h => loc(P(s + d, h, k)))), { closed: false, dir: [d < 0 ? 1 : -1, 0, 0] }); } for (const h of [.35, .9, 1.45]) N.pen('#c1c4b4', .5, .3, .5).bar(loc(P(CD.s0 + .08, h0 + h, -.17)), loc(P(CD.s1 - .08, h0 + h, -.17)), .05, .07); for (let i = 0; i < 8; i++) { const s = mix(CD.s0 + .2, CD.s1 - .2, i / 7), a = loc(P(s, h0 + .05, -.10)); N.pen('#c79a22', .5, .4, .5).box(a, [.05, .06, .05]); } N.pen('#c9cbc9', .15, 1, .3); for (const s of [CD.s0 + .35, CD.s1 - .35]) N.rod(loc(P(s, h1 - .55, -.20)), loc(P(s, h1 - .02, -.24)), .03, .03, 10);
+    at.add(q, this.M(N)); at.traverse(e => { e.castShadow = e.receiveShadow = true; }); this.fit.shell.add(at); this.dk = deckShell({ out: true }); this.dk.g.position.set(-H.OFF[0], -H.OFF[1], 0); this.b.add(this.dk.g); this.cargo(0);
+  }
+  /** v: 0 shut, 1 fully up */
+  cargo(v) { this.cv = v; if (!this.cg) return; const on = v > .001; this.cut(on); this.cg.visible = this.dk.g.visible = on; this.cg.rotation.x = v * 2.35; }
+  unhatch() { if (this.cg) this.cargo(0); }
+}
