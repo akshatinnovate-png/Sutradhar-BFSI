@@ -14,7 +14,7 @@ async function go(k, o = null, ac = 'atr') {
 }
 function first() { $('who').textContent = 'Choose an aircraft'; $('apt').hidden = true; $('pick').hidden = false; $('pick').querySelector('button').focus(); }
 function airports(ac) {
-  $('who').textContent = `${NAME[ac]}. Now choose an airport`; $('pick').hidden = true; const L = $('apt'); L.replaceChildren(); L.hidden = false;
+  $('who').textContent = `${NAME[ac]}. Now choose a route`; $('pick').hidden = true; const L = $('apt'); L.replaceChildren(); L.hidden = false;
   const add = (n, t, f) => { const b = document.createElement('button'), h = document.createElement('b'); b.type = 'button'; h.textContent = n; b.append(h, t); b.onclick = f; L.append(b); };
   for (const [i, n, t, to] of AT[ac]) add(n, t, () => i !== 'gate' ? go('kashmir', i ? { from: i, to, how: 'rwy', role: 'pilot', name: PLACE[i] } : null, ac) : go('bombay')); add('Back', 'Choose another aircraft', first); L.querySelector('button').focus();
 }
