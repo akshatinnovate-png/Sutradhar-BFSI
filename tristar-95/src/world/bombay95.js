@@ -3,7 +3,7 @@
 import * as T from '../../lib/three.module.min.js';
 import { X as X32, world, pave } from '../ground/strip.js';
 import { coast, cutAt } from '../ground/plan.js';
-import { patch } from './props.js';
+import { patch } from './props.js'; import { kitMat } from '../ground/kit.js';
 import { AREA, LAYER } from './area.js';
 import { Thrift } from '../fx/thrift.js';
 import { R, D2R, ecef, enu, destination, distance, bearing, wrap360, clamp } from '../geo.js';
@@ -24,12 +24,12 @@ void main(){ vec4 v=viewMatrix*modelMatrix*vec4(position,1.); float d=length(v.x
  else if(k>4.5&&k<5.5){ float f=fract(uT*2.-aK.z); b=(b+.6)*3.*step(f,.10); }
  else if(k>5.5&&k<6.5) b=max(b,.35)*(smoothstep(-.05,.35,dot(normalize(h),aD))*.94+.06);
  else if(k>6.5) b=uN*uN*1.15;
- float px=aK.x*uRes.y*.62/max(d,.1), s=clamp(px,1.6,60.); vC=c*b*uGain*(min(1.,px*px/(s*s)*2.2+.02))*exp(-d/38000.); vZ=-v.z; gl_PointSize=s*2.2; gl_Position=projectionMatrix*v; if(b<.004) gl_Position=vec4(2.,2.,2.,1.); }`,
+ float px=aK.x*uRes.y*.62/max(d,.1), s=clamp(px,1.6,8.+52.*uN); vC=c*b*uGain*(min(1.,px*px/(s*s)*2.2+.02))*exp(-d/38000.); vZ=-v.z; gl_PointSize=s*2.2; gl_Position=projectionMatrix*v; if(b<.004) gl_Position=vec4(2.,2.,2.,1.); }`,
     fragmentShader: HEAD + `uniform sampler2D tDepth; uniform vec4 uZ; uniform vec2 uRes; float linZ(float z){ return uZ.z>0.?uZ.x*uZ.y/(uZ.x+z*(uZ.y-uZ.x)):uZ.x*uZ.y/(uZ.y-z*(uZ.y-uZ.x)); }
 in vec3 vC; in float vZ; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; if(linZ(texture(tDepth,gl_FragCoord.xy/uRes).r)<vZ*.997-.6) discard; float g=exp(-r*9.)+.10*exp(-r*2.5)*(1.-r); o=vec4(vC*g,0.); }` });
 }
 export const BOMBAY = {
-  small: false, AP: null, ST: null, root: null,
+  small: false, dim: { value: 1 }, AP: null, ST: null, root: null,
   /** puts the two modelled runways where the real ones lie, and tells the land which part of it is taken */
   fix(a) {
     const m = a.r.reduce((p, q) => distance(p[2], p[3], p[4], p[5]) >= distance(q[2], q[3], q[4], q[5]) ? p : q), L = distance(m[2], m[3], m[4], m[5]), h = this.hdg = bearing(m[2], m[3], m[4], m[5]), mid = destination(m[2], m[3], h, L / 2);
@@ -53,7 +53,7 @@ export const BOMBAY = {
     if (this.root) return; const small = this.small, g = this.root = new T.Group(); g.visible = false; const [{ Stand }, { Airport }, { JetBridge }] = this.mods; const S = this.ST = new Stand({ renderer: ren }); yield; const A = this.AP = new Airport({ trees: small ? .5 : 1, small, plain: true, steps: true }); yield* A.make(small ? .5 : 1);
     S.floods = () => 0; S.g.remove(S.ground); S.ground = this.plate(S.mat); S.g.add(S.ground); g.add(S.g, A.g); yield;
     // the sea is the one of the map; of the model's water only the creek is wanted here
-    { const w = A.town.sea, n = w.geometry.index.count, nx = 360 * 24; w.geometry.setDrawRange(nx, n - nx); const up = m => Object.assign(m, { depthTest: true, polygonOffset: true, polygonOffsetFactor: this.rev ? 1 : -1, polygonOffsetUnits: this.rev ? 6 : -6 }); A.town.g.traverse(o => { if (o.isMesh && o.material.depthTest === false) up(o.material); }); up(w.material); }
+    { const w = A.town.sea, n = w.geometry.index.count, nx = 360 * 24; w.geometry.setDrawRange(nx, n - nx); const up = m => Object.assign(m, { depthTest: true, polygonOffset: true, polygonOffsetFactor: this.rev ? .2 : -.2, polygonOffsetUnits: this.rev ? 6 : -6 }); A.town.g.traverse(o => { if (o.isMesh && o.material.depthTest === false) up(o.material); }); up(w.material); }
     this.J = new JetBridge(); g.add(this.J.g); yield;
     A.traffic.ev = () => 0; this.thrift = new Thrift(); this.on = 0; yield;
   },
@@ -61,8 +61,8 @@ export const BOMBAY = {
   plate(mat) {
     const P = [], I = [], n = 184, H = X => { const q = Math.max(Math.abs(X) - BOX, 0); return BOX + Math.sqrt(Math.max(0, E1 * E1 - q * q)); }; for (let i = 0; i <= n; i++) { const X = (i / n * 2 - 1) * (BOX + E1), z = coast(clamp(X, -4700, 4700)), z1 = H(X), z0 = Math.max(z, -z1); P.push(X, -6, z0 - 70, X, -1.2, z0 - 14); for (let k = 0; k <= 90; k++) P.push(X, 0, z0 + (z1 - z0) * k / 90); if (i < n) for (let k = 0; k < 92; k++) { const a = i * 93 + k; I.push(a, a + 1, a + 93, a + 1, a + 94, a + 93); } } // small tiles: the depth offset is reckoned from the nearest corner of each
     const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new T.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); ge.setIndex(I);
-    const old = mat.onBeforeCompile, U = this.U = { uFl: { value: new T.Color(0, 0, 0) } }; mat.onBeforeCompile = s => { old(s); Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('ground(diffuseColor.rgb);', `{ vec2 q=max(abs(vSp.xz)-${BOX.toFixed(1)},0.); if(length(q)>${(E1 - 260).toFixed(1)}+gf(vSp.xz*.02)*260.) discard; } ground(diffuseColor.rgb);`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n { vec2 a=vec2(smoothstep(-95.,-20.,vSp.x)*smoothstep(75.,45.,vSp.x),smoothstep(470.,380.,abs(vSp.z))); float m=.45+.55*pow(.5+.5*cos(vSp.z*.0827),2.); totalEmissiveRadiance+=diffuseColor.rgb*uFl*a.x*a.y*m; }`).replace('void main() {', 'uniform vec3 uFl;\nvoid main() {'); }; mat.customProgramCacheKey = () => 'apron-india';
-    const r = this.rev; Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: r ? -1 : 1, polygonOffsetUnits: r ? -3 : 3 }); const m = new T.Mesh(ge, mat); m.receiveShadow = true; m.renderOrder = -9.5; m.frustumCulled = false; return m;
+    const old = mat.onBeforeCompile, U = this.U = { uFl: { value: new T.Color(0, 0, 0) } }; mat.onBeforeCompile = s => { old(s); Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('ground(diffuseColor.rgb);', `{ vec2 q=max(abs(vSp.xz)-${BOX.toFixed(1)},0.); if(length(q)>${(E1 - 260).toFixed(1)}+gf(vSp.xz*.02)*260.) discard; } ground(diffuseColor.rgb); { vec2 q=max(abs(vSp.xz-vec2(-180.,0.))-vec2(420.,1950.),0.); diffuseColor.rgb*=mix(1.,.62,smoothstep(0.,160.,length(q))); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n { vec2 a=vec2(smoothstep(-95.,-20.,vSp.x)*smoothstep(75.,45.,vSp.x),smoothstep(470.,380.,abs(vSp.z))); float m=.45+.55*pow(.5+.5*cos(vSp.z*.0827),2.); totalEmissiveRadiance+=diffuseColor.rgb*uFl*a.x*a.y*m; }`).replace('void main() {', 'uniform vec3 uFl;\nvoid main() {'); }; mat.customProgramCacheKey = () => 'apron-india';
+    const r = this.rev; Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: r ? -3 : 3 }); const m = new T.Mesh(ge, mat); m.receiveShadow = true; m.renderOrder = -9.5; m.frustumCulled = false; return m;
   },
   async load() { return this.mods ||= await Promise.all([import('../ground/stand.js'), import('../ground/airport.js'), import('../ground/bridge.js')]); },
   /** one more piece; true when everything stands */
@@ -85,13 +85,16 @@ export const BOMBAY = {
   },
   first(e) {
     const g = this.root, th = this.thrift, A = this.AP; this.D.add(g); this.placed = true; if (this.on) return; this.on = 1; g.visible = true; g.updateMatrixWorld(true); this.glow = []; g.traverse(o => { if (o.isPoints && o.material.isShaderMaterial) { const m = lampMat(o.material.uniforms, e.pipe), p = new T.Points(o.geometry, m); p.frustumCulled = false; p.matrixAutoUpdate = false; p.renderOrder = 3; e.fx.add(p); o.layers.mask = 0; this.glow.push([o, p]); } });
-    { const seen = new Set(), F = 'void main() {\n#include <dithering_fragment>\n}'; g.traverse(o => { for (const m of [o.material].flat()) { if (!m || seen.has(m) || m.isShaderMaterial) continue; seen.add(m); const q = { uniforms: {}, vertexShader: '', fragmentShader: F }; try { m.onBeforeCompile(q); } catch { continue; } if (/gBufOut/.test(q.fragmentShader)) continue; const own = m.onBeforeCompile, k = m.customProgramCacheKey(); patch(m, Object.assign(s => own.call(m, s), { key: 'bom' + k })); m.needsUpdate = true; } }); } // everything in this world also writes the second picture
+    { // everything in this world also writes the second picture, and by night the sky lights it no more than it should. What is shared with aircraft is copied first
+      const kit = new Set(Object.values(kitMat()).filter(m => m?.isMaterial)), twin = new Map(), swap = m => { if (!kit.has(m)) return m; let c = twin.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; twin.set(m, c); } return c; }, seen = new Set([this.ST.ground.material]), F = 'void main() {\n#include <dithering_fragment>\n}';
+      const light = s => { s.uniforms.uDim = this.dim; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uDim;\nvoid main() {').replace('#include <lights_fragment_end>', '#if defined( RE_IndirectDiffuse )\n irradiance*=uDim; iblIrradiance*=uDim;\n#endif\n#if defined( RE_IndirectSpecular )\n radiance*=uDim;\n#endif\n#include <lights_fragment_end>'); };
+      g.traverse(o => { if (!o.material) return; o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material); for (const m of [o.material].flat()) { if (seen.has(m) || m.isShaderMaterial) continue; seen.add(m); const q = { uniforms: {}, vertexShader: '', fragmentShader: F }; let out = false; try { m.onBeforeCompile(q); out = /gBufOut/.test(q.fragmentShader); } catch { continue; } const own = m.onBeforeCompile, k = m.customProgramCacheKey(), dim = m.isMeshStandardMaterial, f = s => { own.call(m, s); if (dim) light(s); }; if (out) { if (!dim) continue; m.onBeforeCompile = f; m.customProgramCacheKey = () => 'dim' + k; } else patch(m, Object.assign(f, { key: 'bom' + dim + k })); m.needsUpdate = true; } }); }
     th.adopt(g); const flat = new Set([this.ST.ground, A.town.sea, ...A.town.road.children]); g.traverse(o => { if (!o.isMesh || flat.has(o)) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m && !m.transparent && !m.isShaderMaterial && o.castShadow) o.layers.enable(LAYER); }); AREA.dirty = true;
   },
   /** once a frame from the India game. e: engine, ac: {x lat, lon, alt, gs, ground}: the player's aircraft */
   fence(e, a) {
-    const u = e.terrain.u; u.uApB.value.set(0, 0, 0, 0); if (!this.done || !this.D) return; if (!this.placed) this.first(e); const g = this.root, now = performance.now() / 1000, dt = Math.min(.1, now - (this.tl || now)); this.tl = now; this.D.updateWorldMatrix(true, true); const C = this.C || (this.C = new T.Vector3()); C.set(0, 0, 0); g.worldToLocal(C); const far = Math.hypot(C.x, C.z); g.visible = far < 34000; for (const [, p] of this.glow) p.visible = g.visible; if (!g.visible) return;
-    const A = this.AP, n = e.night, px = e.pipe.h; this.ctrl(dt); A.tick(dt, e.cam.position, px, .0001); if (this.nk !== (n * 40 | 0)) { this.nk = n * 40 | 0; A.update(n, .8); this.ST.update(n); A.town.sea.userData.U.uN.value = n; } const x = this.lift = 1 / Math.max(.05, e.exposure); this.U.uFl.value.setRGB(1, .72, .42).multiplyScalar(n * .55); for (const [o, p] of this.glow) { p.matrix.copy(o.matrixWorld); p.matrixWorld.copy(o.matrixWorld); const m = p.material.uniforms; m.tDepth.value = e.pipe.main.depthTexture; m.uRes.value.set(e.pipe.w, e.pipe.h); m.uCam.value.copy(C); m.uGain.value = 5 * n + 20 * (1 - n); } void x;
+    const u = e.terrain.u; u.uApB.value.set(0, 0, 0, 0); if (!this.done || !this.D) return; if (!this.placed) this.first(e); const g = this.root, now = performance.now() / 1000, dt = Math.min(.1, now - (this.tl || now)); this.tl = now; this.D.updateWorldMatrix(true, true); const C = this.C || (this.C = new T.Vector3()); C.set(0, 0, 0); g.worldToLocal(C); const far = Math.hypot(C.x, C.z); g.visible = far < 34000; this.near = g.visible && far < 9000; for (const [, p] of this.glow) p.visible = g.visible; if (!g.visible) return;
+    const A = this.AP, n = e.night, px = e.pipe.h; this.ctrl(dt); A.tick(dt, e.cam.position, px, .0001); if (this.nk !== (n * 40 | 0)) { this.nk = n * 40 | 0; A.update(n, .8); this.ST.update(n); A.town.sea.userData.U.uN.value = n; } const x = this.lift = 1 / Math.max(.05, e.exposure); this.U.uFl.value.setRGB(1, .72, .42).multiplyScalar(n * .20); this.dim.value = 1 - .80 * n; for (const [o, p] of this.glow) { p.matrix.copy(o.matrixWorld); p.matrixWorld.copy(o.matrixWorld); const m = p.material.uniforms; m.tDepth.value = e.pipe.main.depthTexture; m.uRes.value.set(e.pipe.w, e.pipe.h); m.uCam.value.copy(C); m.uGain.value = 5 * n + 6 * (1 - n); } void x;
     A.town.sea.userData.U.uT.value += dt; if (!this.J.hand) this.J.update(dt, n); this.thrift.update(e.cam, px);
   },
   /** a small tower: others land and leave only while the player is nowhere near the runway */
