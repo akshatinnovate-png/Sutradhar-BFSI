@@ -7,7 +7,7 @@ const v3 = p => p.toArray ? p.toArray() : p, Q0 = new T.Quaternion(); void WINDO
 export function turnBias(scene, rev) { if (!rev || scene.userData.rev) return; scene.userData.rev = 1; scene.traverse(o => { if (o.isLight && o.shadow) o.shadow.bias *= -1; }); }
 export class Cabin {
   constructor(o) {
-    const K = this.K = new Room(o.room || {}); this.o = o; this.scene = K.scene; this.g = new T.Group(); this.shut = new T.Group(); this.kit = K.kit; this.strap = this.kit.strap = new Strap(this.kit); this.sw = { belt: true, smoke: true, cabin: true }; this.night = 0; this.next = 0;
+    const K = this.K = new (o.Room || Room)(o.room || {}); this.o = o; this.scene = K.scene; this.g = new T.Group(); this.shut = new T.Group(); this.kit = K.kit; this.strap = this.kit.strap = new Strap(this.kit); this.sw = { belt: true, smoke: true, cabin: true }; this.night = 0; this.next = 0;
     this.seats = K.seats; for (const s of K.seats) { s.p = seatAt(s); s.L = s.l; s.pitch = s.c === 'FC' ? 1.5 : .8; s.who = null; } this.plan = aisles(K, o.plan); this.plan2 = o.plan2 ? aisles(K, o.plan2) : null; if (o.open) for (const c of K.curtains) c.to = c.v = 0;
     this.fit = { read: () => { }, shade: s => this.blind(s) };
   }
