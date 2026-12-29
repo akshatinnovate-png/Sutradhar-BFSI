@@ -3,8 +3,7 @@
 // Airframe axes (X forward, Y up, Z starboard, origin at the CG), so the view out of each window is the view that window really gives.
 import * as T from '../../lib/three.module.min.js';
 import { Buf, loft, rod, box } from './mesh.js';
-import { A, fus, fusA, wid, top as topS, bot as botS } from './shape.js';
-import { WINDOWS, DOORS } from './livery.js';
+import { A, fus, wid, top as topS, bot as botS, WINDOWS, DOORS, skinHalf, FL, seatAt } from './hull.js';
 import { turn, Pan } from './panelkit.js';
 import { smooth, catmull, headset } from './ckdetail.js';
 import { Probes, CABIN } from './probes.js';
@@ -14,8 +13,8 @@ import { lerp } from '../geo.js';
 import { SeatKit } from '../cabin/seatkit.js';
 const mix = (a, b, t) => a + (b - a) * t, R = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i)), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }, tex = (c, rep = false, srgb = true) => { const t = new T.CanvasTexture(c); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }, rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
-const FL = -.67, CE = 1.74, IN = .105, WY = .48, BY = .97; // floor, ceiling, lining depth, window centre, underside of the bins
-const half = (s, y) => fus(s, fusA(s, y))[1] - IN;
+const CE = 1.74, IN = .105, WY = .48, BY = .97; // floor, ceiling, lining depth, window centre, underside of the bins
+const half = (s, y) => skinHalf(s, y) - IN;
 export const FC_ROWS = R(4, (_, i) => 9.42 + i * 1.55), EC_ROWS = R(21, (_, i) => 20.50 + i * .813), FC_END = 16.92, EC_START = 19.36, AFT = 40.35;
 export const SEATS = { // eye points, station-height-side, and what the passenger first looks at
   'First class, 2A': [[11.03, .52, -2.40], [9.0, .10, -1.1]], 'First class aisle': [[16.35, .92, 1.20], [8, .1, .55]], 'Economy window, over the wing': [[25.45, .50, -2.33], [23.9, .12, -3.6]], 'Economy window, engine view': [[31.13, .50, 2.33], [29.9, .20, 3.7]], 'Economy centre': [[24.60, .56, .0], [19.4, .50, 0]], 'Economy aisle': [[36.7, .98, -1.47], [20, .05, -.9]], 'Aft galley': [[39.7, .93, .6], [20, .2, -.3]], 'Boarding door': [[7.75, .92, -1.15], [5.9, .12, -2.95]] };
@@ -206,8 +205,8 @@ export class Cabin {
   }
   /** move one seat's parts: recline 0..1, tray 0..1, leg rest 0..1 */
   /** pillow, blanket and menu lie on a seat only while nobody sits in it */
-  comfort(q, on) { const x = 26.95 - q.s; for (const c of this.cf || []) if (Math.abs(c.x - x) < .32 && Math.abs(c.z - q.z) < .24) { c.I.setMatrixAt(c.i, on ? c.m : new T.Matrix4().makeScale(0, 0, 0)); c.I.instanceMatrix.needsUpdate = true; } }
-  setSeat(q, { recline = 0, tray = 0, leg = 0 } = {}) { q.recline = recline; q.tray = tray; q.leg = leg; const base = new T.Matrix4().makeTranslation(...A(q.s, FL, q.z)), rot = (x, y, a) => new T.Matrix4().makeTranslation(x, y, 0).multiply(new T.Matrix4().makeRotationZ(a)).multiply(new T.Matrix4().makeTranslation(-x, -y, 0)), back = base.clone().multiply(rot(.02, .42, recline * (q.c === 'FC' ? .42 : .17))); for (const e of this.im) { const [c, r] = e.role.split(':'), j = c === q.c ? e.map.get(q.i) : undefined; if (j === undefined) continue; e.I.setMatrixAt(j, r === 'back' ? back : r === 'tray' ? back.clone().multiply(rot(...this.hinge, tray * 1.27)) : base.clone().multiply(rot(.50, .43, leg * 1.15))); e.I.instanceMatrix.needsUpdate = true; } }
+  comfort(q, on) { const x = seatAt(q)[0]; for (const c of this.cf || []) if (Math.abs(c.x - x) < .32 && Math.abs(c.z - q.z) < .24) { c.I.setMatrixAt(c.i, on ? c.m : new T.Matrix4().makeScale(0, 0, 0)); c.I.instanceMatrix.needsUpdate = true; } }
+  setSeat(q, { recline = 0, tray = 0, leg = 0 } = {}) { q.recline = recline; q.tray = tray; q.leg = leg; const base = new T.Matrix4().makeTranslation(...seatAt(q)), rot = (x, y, a) => new T.Matrix4().makeTranslation(x, y, 0).multiply(new T.Matrix4().makeRotationZ(a)).multiply(new T.Matrix4().makeTranslation(-x, -y, 0)), back = base.clone().multiply(rot(.02, .42, recline * (q.c === 'FC' ? .42 : .17))); for (const e of this.im) { const [c, r] = e.role.split(':'), j = c === q.c ? e.map.get(q.i) : undefined; if (j === undefined) continue; e.I.setMatrixAt(j, r === 'back' ? back : r === 'tray' ? back.clone().multiply(rot(...this.hinge, tray * 1.27)) : base.clone().multiply(rot(.50, .43, leg * 1.15))); e.I.instanceMatrix.needsUpdate = true; } }
   /** all animated parts: called every frame with the real elapsed time */
   animate(dt) { const ease = (a, b, k) => a + (b - a) * Math.min(1, dt * k); this.mover.update(dt); for (const l of this.lavs) { l.open = ease(l.open, l.to, 6); l.g1.rotation.y = l.open * 1.40; l.g2.rotation.y = -l.open * 2.74; l.lidV = ease(l.lidV, l.lidTo, 5); l.lid.rotation.z = -l.lidV * 1.72; if (l.tap > 0) l.tap -= dt; l.water.visible = l.tap > 0; if (l.flush > 0) l.flush -= dt; l.vac.visible = !l.locked; l.occ.visible = l.locked; } for (const c of this.curtains) if (Math.abs(c.v - c.to) > .001) { c.v = ease(c.v, c.to, 2.5); c.G.scale.z = c.w + (c.full - c.w) * c.v; } if (this.fdoor) { this.fdoor.v = ease(this.fdoor.v, this.fdoor.to, 4); this.fdoor.pv.rotation.y = this.fdoor.v * 1.55; } }
   /** seen from outside, the cabin only exists through an open door: door openings are stencilled first */

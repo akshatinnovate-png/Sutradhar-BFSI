@@ -4,8 +4,8 @@ import * as T from '../../lib/three.module.min.js';
 import { box, loft, rod } from '../aircraft/mesh.js';
 import { turn } from '../aircraft/panelkit.js';
 import { smooth, catmull } from '../aircraft/ckdetail.js';
-import { A } from '../aircraft/shape.js';
-const DN = [0, -1, 0], UP = [0, 1, 0], FL = -.67, mix = (a, b, t) => a + (b - a) * t, ss = t => t * t * (3 - 2 * t), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), Z0 = new T.Matrix4().makeScale(0, 0, 0), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(1, 1, 1);
+import { seatAt } from '../aircraft/hull.js';
+const DN = [0, -1, 0], UP = [0, 1, 0], mix = (a, b, t) => a + (b - a) * t, ss = t => t * t * (3 - 2 * t), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), Z0 = new T.Matrix4().makeScale(0, 0, 0), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(1, 1, 1);
 /** service panel in its own axes: x forward, z to starboard, the face towards the passengers is y = 0 and looks down */
 function plate(cab, zs, calls) {
   const B = {}, keep = cab.B, g = k => cab.b(k), n = zs.length, w = Math.abs(zs[n - 1]) + .125, hx = .098; cab.B = B;
@@ -63,14 +63,14 @@ export class SeatKit {
   /** trays that live inside the armrest: first class and the bulkhead row. They come up on edge and fold down over the lap */
   arms() {
     const K = this.K, kb = K.B, B = K.B = {}, L = this.S.filter(q => q.c === 'FC' || q.ri === 0), W = .44; { const g = k => K.b(k); loft(g('plasd'), [[.0, .185], [.003, .196], [.013, .200], [.017, .196]].map(([y, x]) => [[-x, y, .004], [x, y, .004], [x, y, W], [-x, y, W]]), { cap0: true, cap1: true, ang: 40 }); box(g('plas'), [0, .0178, W / 2], [.176, .0007, W / 2 - .026]); turn(g('gap'), [.135, .0186, .062], UP, [[0, .036], [.0005, .036], [.0006, .0]], 26); turn(g('chrome'), [.135, .0184, .062], UP, [[0, .0385], [.0018, .0375], [.0012, .0360]], 26); for (const x of [-.13, .13]) { box(g('chrome'), [x, .008, -.004], [.022, .007, .010]); } box(g('chrome'), [0, .010, W + .002], [.030, .004, .003]); K.tag([-.155, .0187, W / 2], [0, 0, -1], [-1, 0, 0], .15, 'arm', ['FOLD AWAY FOR TAKE-OFF AND LANDING'], { bg: '#c9bda2', fg: '#6a2018', ar: 11, off: .0003, bd: false }); } K.B = kb;
-    this.armI = Object.keys(B).map(k => this.inst(B[k].geo(), K.m[k], L.length, { cast: true })); L.forEach((q, i) => { const az = q.c === 'FC' ? -.300 : -.236, y = q.c === 'FC' ? .660 : .652; q.arm = v => { const u = clamp(v / .45), f = ss(clamp((v - .45) / .55)), o = A(q.s, FL, q.z), a = -(1 - f) * Math.PI / 2; Q.setFromAxisAngle(P.set(1, 0, 0), a); for (const I of this.armI) { I.setMatrixAt(i, v < .002 ? Z0 : M.compose(P.set(o[0] + .40, o[1] + y - W * (1 - u), o[2] + az), Q, S)); I.instanceMatrix.needsUpdate = true; } }; q.arm(0); });
+    this.armI = Object.keys(B).map(k => this.inst(B[k].geo(), K.m[k], L.length, { cast: true })); L.forEach((q, i) => { const az = q.c === 'FC' ? -.300 : -.236, y = q.c === 'FC' ? .660 : .652; q.arm = v => { const u = clamp(v / .45), f = ss(clamp((v - .45) / .55)), o = seatAt(q), a = -(1 - f) * Math.PI / 2; Q.setFromAxisAngle(P.set(1, 0, 0), a); for (const I of this.armI) { I.setMatrixAt(i, v < .002 ? Z0 : M.compose(P.set(o[0] + .40, o[1] + y - W * (1 - u), o[2] + az), Q, S)); I.instanceMatrix.needsUpdate = true; } }; q.arm(0); });
   }
   /** where this passenger's tray is to be found, stowed or down, and where the food goes: cabin axes */
-  trayAt(q) { const o = A(q.s, FL, q.z), dn = (q.tr || 0) > .5; if (q.arm) return dn ? [o[0] + .56, o[1] + .68, o[2] + .02] : [o[0] + .40, o[1] + .64, o[2] + (q.c === 'FC' ? -.321 : -.251)]; const f = this.ahead(q), p = A(f.s, FL, q.z); return dn ? [p[0] - .44, p[1] + .66, p[2]] : [p[0] - .30, p[1] + .80, p[2]]; }
+  trayAt(q) { const o = seatAt(q), dn = (q.tr || 0) > .5; if (q.arm) return dn ? [o[0] + .56, o[1] + .68, o[2] + .02] : [o[0] + .40, o[1] + .64, o[2] + (q.c === 'FC' ? -.321 : -.251)]; const f = this.ahead(q), p = seatAt({ ...f, z: q.z }); return dn ? [p[0] - .44, p[1] + .66, p[2]] : [p[0] - .30, p[1] + .80, p[2]]; }
   /** centre of the lowered tray's surface */
-  top(q) { const o = A(q.s, FL, q.z); if (q.arm) return [o[0] + .40, o[1] + (q.c === 'FC' ? .679 : .671), o[2] + (q.c === 'FC' ? -.08 : -.02)]; const f = this.ahead(q), p = A(f.s, FL, q.z); return [p[0] - .375, p[1] + .676, p[2]]; }
-  pocketAt(q) { const o = A(q.s, FL, q.z); if (q.c === 'EC') { const f = this.ahead(q); if (!f) return null; const p = A(f.s, FL, q.z); return [p[0] - .18, p[1] + .62, p[2]]; } const f = this.S.find(e => e.c === 'FC' && e.ri === q.ri - 1 && e.l === q.l); if (!f) return null; const p = A(f.s, FL, q.z); return [p[0] - .20, p[1] + .66, p[2]]; }
-  mat(q) { return M.makeTranslation(...A(q.s, FL, q.z)); }
+  top(q) { const o = seatAt(q); if (q.arm) return [o[0] + .40, o[1] + (q.c === 'FC' ? .679 : .671), o[2] + (q.c === 'FC' ? -.08 : -.02)]; const f = this.ahead(q), p = seatAt({ ...f, z: q.z }); return [p[0] - .375, p[1] + .676, p[2]]; }
+  pocketAt(q) { const o = seatAt(q); if (q.c === 'EC') { const f = this.ahead(q); if (!f) return null; const p = seatAt({ ...f, z: q.z }); return [p[0] - .18, p[1] + .62, p[2]]; } const f = this.S.find(e => e.c === 'FC' && e.ri === q.ri - 1 && e.l === q.l); if (!f) return null; const p = seatAt({ ...f, z: q.z }); return [p[0] - .20, p[1] + .66, p[2]]; }
+  mat(q) { return M.makeTranslation(...seatAt(q)); }
   setBelt(q, mode) { q.belt = mode; const f = q.c === 'FC' ? 1 : 0; for (const k of ['flat', 'open', 'lap']) for (const I of this.bi[k + f]) { I.setMatrixAt(q.id, k === mode ? this.mat(q) : Z0); I.instanceMatrix.needsUpdate = true; } }
   setLight(q, v) { q.light = v ? 1 : 0; const p = q.lampP; if (!p) return; this.glow.setMatrixAt(q.id, v ? M.makeTranslation(p[0], p[1] - .0002, p[2]) : Z0); Q.setFromAxisAngle(P.set(0, 0, 1), .16); this.beam.setMatrixAt(q.id, v ? M.compose(P.set(p[0], p[1] - .004, p[2]), Q, S) : Z0); this.glow.instanceMatrix.needsUpdate = this.beam.instanceMatrix.needsUpdate = true; if (this.me === q) this.aimLamp(q); }
   aimLamp(q) { const p = q.lampP; this.lamp.intensity = 0; this.on = !!q.light; if (!p) return; this.lamp.position.set(p[0], p[1] - .01, p[2]); this.lamp.target.position.set(p[0] - .13, p[1] - 1.0, p[2]); this.lamp.target.updateMatrixWorld(); }
@@ -94,7 +94,7 @@ export function join(L) { const n = L.reduce((s, g) => s + g.attributes.position
 /** the belt of the seat the player is in: two straps that really meet. v = 0 open, 1 fastened */
 export class Strap {
   constructor(kit) { const K = this.K = kit.K; this.kit = kit; this.G = new T.Group(); this.G.visible = false; K.g.add(this.G); this.r = [-1, 1].map(() => { const e = new T.Mesh(ribbon(18), K.m.webb); e.castShadow = e.receiveShadow = true; e.frustumCulled = false; this.G.add(e); return e; }); const mk = f => { const kb = K.B, B = K.B = {}; f(k => K.b(k)); K.B = kb; const g = K.mesh(B); this.G.add(g); return g; }; this.b = mk(g => buckle(g)); this.lv = mk(g => lever(g, K)); this.t = mk(g => tongue(g)); this.v = this.to = 0; this.pull = 0; }
-  take(q) { this.q = q; this.fc = q.c === 'FC' ? 1 : 0; this.v = this.to = 0; this.G.position.set(...A(q.s, FL, q.z)); this.G.visible = true; for (const f of [0, 1]) for (const k of ['flat', 'open', 'lap']) for (const I of this.kit.bi[k + f]) if (f === this.fc) { I.setMatrixAt(q.id, Z0); I.instanceMatrix.needsUpdate = true; } this.lay(); }
+  take(q) { this.q = q; this.fc = q.c === 'FC' ? 1 : 0; this.v = this.to = 0; this.G.position.set(...seatAt(q)); this.G.visible = true; for (const f of [0, 1]) for (const k of ['flat', 'open', 'lap']) for (const I of this.kit.bi[k + f]) if (f === this.fc) { I.setMatrixAt(q.id, Z0); I.instanceMatrix.needsUpdate = true; } this.lay(); }
   leave() { if (!this.q) return; this.kit.setBelt(this.q, 'open'); this.q = null; this.G.visible = false; }
   get done() { return this.v >= 1; }
   /** where to look to do it up or undo it */

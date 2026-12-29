@@ -1,0 +1,11 @@
+// The passenger steps a tractor wheels to door L1. X = the door's middle, TOP = the sill's height over the ground (y = 0 here), z0 against the body, z1 end of the
+// platform, z2 foot of the flight, all to port and so negative; w = half width. The foot code walks on the same numbers.
+import { Ink } from '../ground/kit.js';
+const mix = (a, b, t) => a + (b - a) * t;
+export function steps({ X, TOP, z0, z1, z2, w }) {
+    const ZM = mix(z1, z2, .48); const B = new Ink(), N = 24, y = z => z > z1 ? TOP : TOP * (z - z2) / (z1 - z2); for (let i = 0; i < N; i++) { const t = (i + .5) / N, z = mix(z1, z2, t), h = TOP * (1 - (i + 1) / N); B.pen('#8b8f8c', .55, .5, 1).box([X, h - .018, z], [w, .018, .185]); B.pen('#d9b32a', .7, .1, .8).box([X, h + .001, z - .155], [w, .004, .022]); B.pen('#5f6462', .7, .3, 1).box([X, h + .085, z + .15], [w, .085, .008]); }
+    B.pen('#8b8f8c', .55, .5, 1).box([X, TOP - .04, (z0 + z1) / 2], [w + .12, .04, (z0 - z1) / 2]); B.pen('#1d1d1c', .9, 0, .4).box([X, TOP - .03, z0 + .03], [w + .05, .08, .06]);
+    for (const s of [-1, 1]) { const x = X + s * (w + .06), q = (z, h) => [x, y(z) + h, z], Q = (a, b, c, d) => { B.quad(a, b, c, d); B.quad(d, c, b, a); }; B.pen('#eceade', .5, .15, .9); Q(q(z2, -.02), q(z1, -.22), q(z1, .62), q(z2, .62)); Q(q(z1, -.22), q(z0, -.22), q(z0, .62), q(z1, .62)); const o = (z, h) => [x + s * .012, y(z) + h, z]; B.pen('#d2451c', .5, .15, .9); Q(o(z2, .30), o(z1, .30), o(z1, .48), o(z2, .48)); Q(o(z1, .30), o(z0, .30), o(z0, .48), o(z1, .48)); B.pen('#b9bdbb', .3, .8, .8); for (let i = 0; i <= 6; i++) { const z = mix(z2 + .15, z1, i / 6); B.rod(q(z, .6), q(z, 1.02), .017, .017, 8); } B.tube([q(z2 - .1, .7), q(z2 + .05, 1), q(z2 + .4, 1.03), q(z1 - .3, 1.03), q(z1 + .1, 1.03), q(z0 - .1, 1.03)], .024, 8, 5); B.pen('#4d5a63', .6, .4, 1); for (const [z, h] of [[z0 - .35, TOP - .1], [z1 - .3, TOP - .4], [ZM, y(ZM) - .25]]) B.bar([x - s * .04, .62, z], [x - s * .04, h, z], .09); B.bar([x - s * .04, .7, z1 - .3], [x - s * .04, TOP - .2, z0 - .35], .05).bar([x - s * .04, .7, ZM], [x - s * .04, TOP - .6, z1 - .3], .05).bar([x, .62, z0 - .2], [x, .62, z2 + .9], .14); for (const z of [z0 - .9, z2 + 2]) B.wheel([x + s * .02, .33, z], .33, .2, { nuts: 5 }); }
+    for (const z of [z0 - .35, z1 - .3, ZM]) B.pen('#4d5a63', .6, .4, 1).bar([X - w, .62, z], [X + w, .62, z], .1);
+    return B;
+}
