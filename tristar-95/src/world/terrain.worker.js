@@ -78,6 +78,10 @@ async function build(m) {
     if (step < 60) { const e = (u - DEL[0]) * DEL[2], n = (DEL[1] - v) * DEL[2], q = Math.max(Math.abs(e - 2000) / 3300, Math.abs(n - 700) / 2700); if (q < 1) { const t = 1 - smooth(.8, 1, q); let s = 0, W0 = 0; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const g = Math.exp(-(a * a + b * b) / 4.5); s += g * f(u + a * 62 / DEL[2], v + b * 62 / DEL[2]); W0 += g; } h += (s / W0 - h) * t; } }
     for (const a of near) { // grade airfields flat
       const px = (u - a.u) * C * a.cos, py = (v - a.v) * C * a.cos; let best = 1e9;
+      if (a.disc) { // a whole modelled town stands here: the land steps down under it, and the sea comes to its beach
+        const D = a.disc, ex = px - D.o[0], ey = py - D.o[1], X = ex * D.n[0] + ey * D.n[1], Z = ex * D.e[0] + ey * D.e[1], q = Math.hypot(Math.max(Math.abs(X) - D.box, 0), Math.max(Math.abs(Z) - D.box, 0)); if (q > 1500) continue;
+        const t = 1 - smooth(D.rim + 10, 1400, q), ci = clamp((X + 6000) / 50, 0, D.c.length - 1.001), k0 = ci | 0, cz = D.c[k0] + (D.c[k0 + 1] - D.c[k0]) * (ci - k0), sea = smooth(-12, -40, Z - cz), land = a.alt + (X * X + Z * Z) / (2 * R) - .9 - 7 * (1 - smooth(D.rim - 340, D.rim, q));
+        h += (land * (1 - sea) - 3 * sea - h) * t; wat[j * W + i] = wat[j * W + i] * (1 - t) + sea * t; continue; }
       for (const r of a.runs) { const L = clamp(((px - r[0]) * r[2] + (py - r[1]) * r[3]) / r[4], 0, 1), qx = px - r[0] - r[2] * L, qy = py - r[1] - r[3] * L; best = Math.min(best, qx * qx + qy * qy); }
       best = Math.sqrt(best); if (best < 2600) { const t = 1 - smooth(a.flat, a.flat + a.fade, best); if (t > 0) { h += (a.alt - .4 - h) * t; if (t > .9) wat[j * W + i] = 0; } }
     }
@@ -115,7 +119,7 @@ self.onmessage = async ({ data: m }) => {
     if (m.t === 'init') {
       S = new Store(m.base); await S.init();
       AP = m.ap.map(a => { const u = mercX(a.p[1]), v = mercY(a.p[0]), cos = Math.cos(a.p[0] * D2R), runs = [...a.r, ...(a.xr || [])].map(r => { const x0 = (mercX(r[3]) - u) * C * cos, y0 = (mercY(r[2]) - v) * C * cos, dx = (mercX(r[5]) - u) * C * cos - x0, dy = (mercY(r[4]) - v) * C * cos - y0; return [x0, y0, dx, dy, dx * dx + dy * dy]; });
-        return { u, v, cos, e: a.e, runs, flat: a.flat || (a.b ? 1050 : 600), fade: a.fade || 1500, ru: 7000 / (C * cos) }; });
+        return { u, v, cos, e: a.e, runs, disc: a.disc, flat: a.flat || (a.b ? 1050 : 600), fade: a.fade || 1500, ru: 7000 / (C * cos) }; });
       postMessage({ t: 'ready', bounds: S.bounds }); if (m.live !== false) postMessage({ t: 'live', on: await S.probeLive() });
     } else if (m.t === 'chunk') { const r = await build(m); r.t = 'chunk'; postMessage(r, [r.pos.buffer, r.ht.buffer, r.nm.buffer]); }
     else if (m.t === 'tex') { const r = await texTile(m.k, m.z, m.x, m.y); r.t = 'tex'; r.id = m.id; r.k = m.k; postMessage(r); }

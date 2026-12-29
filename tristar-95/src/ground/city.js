@@ -77,9 +77,12 @@ function roofKit() {
 /** landmark plots nothing else may be built on: centre and half sizes */
 const BIG = Object.entries({ stadium: [124, 112], temple: [24, 20], mosque: [42, 28], clock: [24, 20], church: [24, 16] }).map(([n, [a, b]]) => [PLACES[n][0], PLACES[n][1], a, b]); { const [a, b, c, d] = DISTRICT; BIG.push([(a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2]); BIG.push([188, 35, 66, 184], [100, 34, 34, 82]); }
 export class City {
-  constructor({ lamps, seed = 9, dense = 1 } = {}) {
+  constructor({ lamps, seed = 9, dense = 1, steps = false, plain = false } = {}) {
+    this.plain = plain;
     this.g = new T.Group(); this.r = rng(seed); this.lamps = lamps; this.t = 0; this.night = 0; this.trees = []; this.plan = plan(); this.near = new Near(this.g); this.dense = dense; this.B = { box: [], H: [], L: [], U: [], hut: [] }; this.D = []; this.mat = facade(); this.road = roads(); this.sea = water(); this.g.add(this.sea, this.road);
-    this.kinds(); this.island = new Bombay(this); this.island.reserve(); this.settle(); this.blocks(); this.infill(); this.streets(); this.hoardings(); this.railway(); this.landmarks(); this.island.build(); this.waterfront(); this.flush(); this.traffic(); this.under = new Underpasses(lamps); this.g.add(this.under.g);
+    if (!steps) for (const _ of this.make()); }
+  *make() {
+    this.kinds(); yield; this.island = new Bombay(this); this.island.reserve(); yield; this.settle(); yield; this.blocks(); yield; this.infill(); yield; this.streets(); yield; this.hoardings(); yield; this.railway(); yield; this.landmarks(); yield; this.island.build(); yield; this.waterfront(); yield; this.flush(); yield; this.traffic(); this.under = new Underpasses(this.lamps); this.g.add(this.under.g); yield;
   }
   // ------------------------------------------------ parts list for the close-range cells
   kinds() {

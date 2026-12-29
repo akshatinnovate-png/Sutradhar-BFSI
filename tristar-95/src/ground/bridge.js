@@ -180,7 +180,9 @@ export class JetBridge {
   }
   update(dt, night = 0) { this.t += dt; const mv = this.moving; if (mv) { const v = dt / 46; this.u += clamp(this.target - this.u, -v, v); if (Math.abs(this.u - this.target) < 1e-5) this.u = this.target; this.apply(); } this.lights.forEach((m, i) => { m.material.emissiveIntensity = mv ? .3 + 7 * Math.max(0, Math.cos(this.t * 6.5 + i * 2)) ** 12 : .10; }); void night; }
   /** height of the service stair under (x, z), standing near height y; all in the stand frame */
-  steps(x, z, y) { const s = this.sd, m = this.S[2].matrixWorld, q = this._q || (this._q = new T.Matrix4()), v = this._v || (this._v = new T.Vector3()), g = this.g.position.y; q.copy(m).invert(); v.set(x, y + g, z).applyMatrix4(q); const lx = v.x, lz = v.z; if (lz < s.z0 + .12 || lz > s.z1 - .14 || lx > s.xb - .12 || lx < s.xa - s.n * s.dx - .1) return null; const ly = lx > s.xa ? s.yl : s.yl - (s.xa - lx) / (s.n * s.dx) * s.top, h = v.set(lx, ly, lz).applyMatrix4(m).y - g; return Math.abs(h - y) < .55 ? Math.max(0, h) : null; }
+  steps(x, z, y) { const s = this.sd, m = this.rel(), q = this._q || (this._q = new T.Matrix4()), v = this._v || (this._v = new T.Vector3()), g = this.g.position.y; q.copy(m).invert(); v.set(x, y + g, z).applyMatrix4(q); const lx = v.x, lz = v.z; if (lz < s.z0 + .12 || lz > s.z1 - .14 || lx > s.xb - .12 || lx < s.xa - s.n * s.dx - .1) return null; const ly = lx > s.xa ? s.yl : s.yl - (s.xa - lx) / (s.n * s.dx) * s.top, h = v.set(lx, ly, lz).applyMatrix4(m).y - g; return Math.abs(h - y) < .55 ? Math.max(0, h) : null; }
+  /** the last tunnel in the stand frame, wherever that frame itself lies */
+  rel() { const m = this._m || (this._m = new T.Matrix4()), p = this.g.parent; return p ? m.copy(p.matrixWorld).invert().multiply(this.S[2].matrixWorld) : m.copy(this.S[2].matrixWorld); }
   /** the staff door: a point just inside and one on the landing */
   staff(out) { const s = this.sd, v = this.S[2].localToWorld(new T.Vector3(s.xm, s.yl, out ? s.z0 + .5 : s.zi)); return [v.x, v.y - this.g.position.y, v.z]; }
   /** walkable centreline from the lounge doors to the aircraft sill: [x, y, z] in the stand frame */

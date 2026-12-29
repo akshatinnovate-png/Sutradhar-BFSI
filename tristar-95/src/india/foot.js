@@ -16,7 +16,7 @@ export class Foot {
   open() { return this.door() > .85; }
   /** height of the floor under a field point, null where nobody can stand */
   floor(p) {
-    const f = this.f, b = this.body(p), D = this.ac.door; this.lane = b[0] > D.x[0] && b[0] < D.x[1] && b[2] < D.z + .3 && b[2] > D.foot - .5 ? b : null;
+    const f = this.f, b = this.body(p), D = this.ac.door; const jt = this.site.bridge?.docked ? this.site.jetty(p[0], p[2], p[1]) : undefined; if (jt != null && Math.hypot(b[0], b[2]) < 40) { const l = b[0] > D.x[0] && b[0] < D.x[1] && b[2] < D.z + .3 && b[2] > D.z - 1.6; this.lane = l ? b : null; return !l || this.open() || b[2] < D.z - .5 ? jt : null; } this.lane = b[0] > D.x[0] && b[0] < D.x[1] && b[2] < D.z + .3 && b[2] > D.foot - .5 ? b : null;
     if (Math.hypot(b[0], b[2]) < 40 && Math.abs(b[1]) < 6) { if (this.lane && this.open() && f.onGround) { const h = this.ac.sill(b[0], b[2], -1), t0 = D.top ?? D.z, t = clamp((t0 - b[2]) / (t0 - D.foot), 0, 1); return p[1] + (h - (h + this.ac.gh) * t) - b[1]; } const s = Math.abs(b[2]); for (const [x0, x1, w, w0 = -1] of this.ac.hull) if (b[0] > x0 && b[0] < x1 && s < w && s > w0) return null; const Z = this.ac.danger; if (this.moving && Math.abs(b[0] - Z.x) < Z.rx && Math.abs(s - Z.z) < Z.rz) return null; if (this.lane && !this.open()) return null; }
     return this.site.floor(p[0], p[2], p[1]);
   }
