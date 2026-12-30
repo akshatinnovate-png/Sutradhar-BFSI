@@ -8,15 +8,16 @@ import { Terrain } from './world/terrain.js';
 import { Area, AREA } from './world/area.js';
 import { ecef, enu, geodetic, D2R, clamp, lerp, smooth, R } from './geo.js';
 export const WEATHER = {
-  winter: { cover: .2, base: 4300, top: 6200, density: .8, cirrus: .45, haze: .6, fog: .13, wind: 3, turb: .12, snow: 1 },
-  snowfall: { cover: 1.25, base: 2500, top: 5200, density: 1, cirrus: .5, haze: 7, vis: 4000, fog: .12, wind: 5, turb: .3, snow: 1, fall: 1 },
-  valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .5, fog: 0, wind: 4, turb: .15 },
-  clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, turb: .1 },
-  fair: { cover: .34, base: 1300, top: 4200, density: 1, cirrus: .4, haze: 2.4, fog: 0, wind: 6, turb: .25 },
-  monsoon: { cover: .66, base: 850, top: 9500, density: 1.35, cirrus: .8, haze: 3.4, vis: 7000, fog: .12, wind: 13, turb: .8, rain: 1 },
-  overcast: { cover: .93, base: 900, top: 3000, density: 1.1, cirrus: .5, haze: 3, vis: 16000, fog: .1, wind: 8, turb: .3 },
-  winterfog: { cover: .06, base: 1800, top: 3200, density: .7, cirrus: .3, haze: 5, vis: 900, fog: .5, wind: 1, turb: .03 },
-  dust: { cover: .1, base: 2600, top: 4800, density: .7, cirrus: .25, haze: 8, vis: 2500, fog: .15, wind: 14, turb: .5 }
+  winter: { cover: .2, base: 4300, top: 6200, density: .8, cirrus: .45, haze: .6, fog: .13, wind: 3, dir: 310, turb: .12, snow: 1 },
+  snowfall: { cover: 1.25, base: 2500, top: 5200, density: 1, cirrus: .5, haze: 7, vis: 4000, fog: .12, wind: 5, dir: 330, turb: .3, snow: 1, fall: 1 },
+  valley: { cover: .16, base: 4900, top: 7200, density: .85, cirrus: .35, haze: .5, fog: 0, wind: 4, dir: 300, turb: .15 },
+  clear: { cover: .02, base: 1500, top: 3500, density: .8, cirrus: .15, haze: 1.8, fog: 0, wind: 3, dir: 290, turb: .1 },
+  fair: { cover: .34, base: 1300, top: 4200, density: 1, cirrus: .4, haze: 2.4, fog: 0, wind: 6, dir: 270, turb: .25 },
+  monsoon: { cover: .66, base: 850, top: 9500, density: 1.35, cirrus: .8, haze: 3.4, vis: 7000, fog: .12, wind: 13, dir: 235, turb: .8, rain: 1 },
+  storm: { cover: .92, base: 750, top: 11500, density: 1.5, cirrus: .9, haze: 4, vis: 5000, fog: .1, wind: 14, dir: 250, turb: 1.05, rain: 1, storm: 1 },
+  overcast: { cover: .93, base: 900, top: 3000, density: 1.1, cirrus: .5, haze: 3, vis: 16000, fog: .1, wind: 8, dir: 90, turb: .3 },
+  winterfog: { cover: .06, base: 1800, top: 3200, density: .7, cirrus: .3, haze: 5, vis: 900, fog: .5, wind: 1, dir: 300, turb: .03 },
+  dust: { cover: .1, base: 2600, top: 4800, density: .7, cirrus: .25, haze: 8, vis: 2500, fog: .15, wind: 14, dir: 280, turb: .5 }
 };
 export const QUALITY = {
   low: { px: .7, samples: 0, clouds: .33, steps: 40, detail: 1.35, ssr: 0, rays: 0, shadow: 1024, scatter: .35 },
@@ -53,7 +54,7 @@ export class Engine {
   sunFrom(ms) { // low-precision solar ephemeris -> ECEF direction
     const d = ms / 86400000 + 2440587.5 - 2451545, g = (357.529 + .98560028 * d) * D2R, L = 280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g), e = 23.439 * D2R, l = L * D2R; const ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l)), gm = (280.46061837 + 360.98564736629 * d) * D2R, o = ra - gm; this.sunDir.set(Math.cos(dec) * Math.cos(o), Math.cos(dec) * Math.sin(o), Math.sin(dec)); return this.sunDir;
   }
-  setWeather(k) { this.wxT = { rain: 0, snow: 0, fall: 0, ...WEATHER[k] }; this.wxName = k; }
+  setWeather(k) { this.wxT = { rain: 0, snow: 0, fall: 0, storm: 0, ...WEATHER[k] }; this.wxName = k; }
   update(dt) {
     this.dt = dt; this.time += dt; const w = this.wx, t = this.wxT, k = 1 - Math.exp(-dt * .5), win = this.clouds.su.uWin.value; for (const i in t) if (typeof t[i] === 'number') w[i] = lerp(w[i] ?? 0, this.see && i === 'fog' ? 0 : this.see === Infinity && i === 'haze' ? .3 : t[i], k);
     const r = Math.hypot(...this.camE), alt = r - R; this.alt = alt; this.up.set(this.camE[0] / r, this.camE[1] / r, this.camE[2] / r); this.sunFrom(this.date); const mu = this.sunDir.dot(this.up); this.mu = mu;
