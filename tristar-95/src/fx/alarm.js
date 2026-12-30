@@ -1,4 +1,4 @@
-// The warning sounds of the flight deck and the box that decides when they sound. Watch is the box: it only reads numbers. Horns makes the sounds; the spoken words are in data/alarms.bin.
+// The warning sounds of the flight deck and the box that decides when they sound. Watch is the box: it only reads numbers. Horns makes the sounds; the spoken words are in data/alarms.json.
 const cl = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2;
 /** which noise each flight deck makes for what: French and European aircraft chime, the Americans of the sixties have bells, horns and clackers */
 export const DECKS = {
@@ -78,7 +78,7 @@ export class Horns {
   constructor(get) { this.get = get; this.b = {}; this.l = {}; this.free = 0; }
   buf(c, k) { if (this.b[k]) return this.b[k]; const [d, f] = MAKE[k](), n = Math.round(d * R), b = c.createBuffer(1, n, R), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = cl(f(i / R), -1.2, 1.2) * .8; return this.b[k] = b; }
   /** the words: eight-bit telephone sound, as the boxes of the time had it */
-  async load() { if (this.w || this.asked) return; this.asked = 1; try { const r = await fetch(new URL('../../data/alarms.bin', import.meta.url)); if (!r.ok) throw new Error(r.status); this.w = new Uint8Array(await r.arrayBuffer()); } catch { this.asked = 0; } }
+  async load() { if (this.w || this.asked) return; this.asked = 1; try { const r = await fetch(new URL('../../data/alarms.json', import.meta.url)); if (!r.ok) throw new Error(r.status); this.w = Uint8Array.from(atob((await r.json()).mulaw), q => q.charCodeAt(0)); } catch { this.asked = 0; } }
   word(c, k) { const id = 'w ' + k; if (this.b[id]) return this.b[id]; const [o, n] = WORD[k], b = c.createBuffer(1, n, 11025), a = b.getChannelData(0); for (let i = 0; i < n; i++) { const y = this.w[o + i] / 127.5 - 1; a[i] = Math.sign(y) * (Math.pow(256, Math.abs(y)) - 1) / 255; } return this.b[id] = b; }
   out() { const [c, to, on] = this.get(); if (!c) return null; if (this.c !== c) { this.c = c; this.l = {}; this.bus = c.createGain(); this.duck = c.createGain(); this.duck.connect(this.bus); this.bus.gain.value = 0; this.bus.connect(to); this.load(); for (const k of ['crc', 'horn', 'whoop', 'bell']) this.buf(c, k); } this.on = on; return c; }
   play(b, g, at, to) { const c = this.c, s = c.createBufferSource(), a = c.createGain(); s.buffer = b; a.gain.value = g; s.connect(a).connect(to); s.start(at); return s; }
