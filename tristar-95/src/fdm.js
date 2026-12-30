@@ -1,6 +1,7 @@
 // Six-degree-of-freedom flight model for the Lockheed L-1011-385-3 TriStar 500 (3 x RB211-524B4).
 // Model axes: X forward, Y up, Z starboard. Position / velocity in ECEF metres (non-rotating earth).
-import { R, D2R, R2D, KT, FT, clamp, lerp, smooth, enu, geodetic, ecef, wrap180, wrap360, noise2 } from './geo.js';
+import { gust } from './india/gust.js';
+import { R, D2R, R2D, KT, FT, clamp, lerp, smooth, enu, geodetic, ecef, wrap180, wrap360 } from './geo.js';
 export const AC = {
   S: 329, b: 50.09, c: 7.46, oew: 111300, mtow: 231330, mlw: 166920, mzfw: 153300, fuelMax: 96900, T0: 222400,
   I: [2.05e7, 5.0e7, 3.15e7],   // roll, yaw, pitch at 180 t
@@ -40,7 +41,7 @@ export class FDM {
     for (let i = 0; i < 3; i++) { const idle = .235 + .30 * Math.min(1, this.alt / 11000), cmd = c.engOn[i] && this.fuel > 0 ? idle + (1 - idle) * (c.rev ? Math.max(this.revp > .9 ? .72 : 0, 0) * (c.thr[i] > .02 ? 1 : .55) : c.thr[i]) : .06 + Math.min(.12, M * .2); const tau = this.n1[i] < .5 ? 2.6 : 1.1; this.n1[i] += (cmd - this.n1[i]) * dt / tau; const n = this.n1[i], x = clamp((n - .2) / .8, 0, 1); let F = AC.T0 * Math.pow(sig, .78) * (1 - .62 * M + .30 * M * M) * Math.pow(x, 1.65); if (!c.engOn[i]) F = -2500 * M; this.ff += Math.max(0, F) * (.0000098 + .0000082 * M) + (c.engOn[i] ? .16 * (.4 + .6 * sig) : 0); if (i !== 1) F *= 1 - 1.42 * this.revp; else F *= 1 - 1.3 * this.revp; thrust[i] = F; Fx += F; Mz += F * (i === 1 ? -1.5 : 2.77); My += F * [-10, 0, 10][i]; }
     this.fuel = Math.max(0, this.fuel - this.ff * dt);
     // --- air data in model axes
-    const v = qrot(qinv(this.q), this.va); let V = Math.max(this.tas, .5); const tb = this.turb; if (tb > 0 && V > 30) { const t = this.t, k = tb * (agl < 300 ? .6 + agl / 750 : 1) * 1.2; v[1] += (noise2(t * .55, 3) * 1.6 + noise2(t * 1.7, 9) * .8 + noise2(t * 4.1, 1) * .3) * k * 2; v[2] += (noise2(t * .5, 77) * 1.4 + noise2(t * 1.9, 41) * .6) * k * 1.6; }
+    const v = qrot(qinv(this.q), this.va); let V = Math.max(this.tas, .5); const gu = this.gu || (this.gu = [0, 0, 0, 0]); if (this.turb > 0 && V > 30) { gust(this.t, this.turb, V, agl, gu); v[0] += gu[0]; v[1] += gu[1]; v[2] += gu[2]; } else gu.fill(0);
     const al = Math.atan2(-v[1], Math.max(v[0], .1)), be = Math.asin(clamp(v[2] / V, -1, 1)); this.alpha = al * R2D; this.beta = be * R2D; const q = .5 * at.rho * V * V, [p, , r0] = this.w, yr = -this.w[1], qr = r0, ch = AC.c / (2 * V), bh = AC.b / (2 * V);
     // --- controls: CWS (control-wheel steering) converts stick into attitude rate, as the TriStar's AFCS could
     let de, da, dr = c.yaw; const qS = clamp(9000 / Math.max(q, 1500), .32, 2.6);
@@ -60,7 +61,7 @@ export class FDM {
     // direct lift control: spoilers modulate about a bias with landing flap, giving lift without pitching (L-1011 feature)
     this.dlcp = c.dlc && this.flap > 29 && !this.onGround ? lerp(this.dlcp, clamp((this.hold.th - this.pitch) * .05, -.10, .10), Math.min(1, dt * 6)) : this.dlcp * .9;
     const CY = -.86 * be + .16 * this.rud * .4, ca = Math.cos(al), sa = Math.sin(al), qSn = q * AC.S; const Fb = [qSn * (CL * sa - CD * ca) + Fx, qSn * (CL * ca + CD * sa), qSn * CY];
-    const cg = .02; const Cl = -.15 * be - .46 * p * bh + .16 * (CL + .2) * yr * bh + .058 * this.ail * (1 - .3 * Math.max(0, M - .7)) + .010 * this.rud, Cn = .17 * be - .034 * p * bh * CL - .30 * yr * bh + .062 * this.rud - .003 * this.ail, Cm = .035 - (1.05 + cg) * al - 24 * qr * ch - .012 * dcl + this.stab * .030 + .30 * this.elev + (lin > clm ? -.28 * (lin - clm) : 0) - .014 * this.gear + .01 * this.spoil;
+    const cg = .02; const Cl = -.15 * be - .46 * p * bh + .16 * (CL + .2) * yr * bh + .058 * this.ail * (1 - .3 * Math.max(0, M - .7)) + .010 * this.rud + gu[3], Cn = .17 * be - .034 * p * bh * CL - .30 * yr * bh + .062 * this.rud - .003 * this.ail, Cm = .035 - (1.05 + cg) * al - 24 * qr * ch - .012 * dcl + this.stab * .030 + .30 * this.elev + (lin > clm ? -.28 * (lin - clm) : 0) - .014 * this.gear + .01 * this.spoil;
     const Mb = [qSn * AC.b * Cl, -(qSn * AC.b * Cn) + My, qSn * AC.c * Cm + Mz]; // yaw moment is about -Y for nose-right
     // --- ground reaction
     const F = qrot(this.q, Fb); let any = false; const gh = this.alt - agl; let compMain = 0;
