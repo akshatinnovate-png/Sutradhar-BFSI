@@ -2,7 +2,7 @@
 // Pavement measured from satellite pictures (s along runway 10 from its west end, x to the right, i.e. south); buildings are this project's own drawings.
 import { casts } from './area.js';
 import * as T from '../../lib/three.module.min.js';
-import { SRINAGAR, Kit, panes, curve, inside, near } from './srinagar.js'; import { plainsHall, plainsTower, nameBoards, parked, groves, CARS } from './plains.js'; import { Site } from './sxrsite.js'; import { parkedJet } from './props.js';
+import { SRINAGAR, Kit, panes, curve, inside, near, under } from './srinagar.js'; import { plainsHall, plainsTower, nameBoards, parked, groves, CARS } from './plains.js'; import { Site } from './sxrsite.js'; import { parkedJet } from './props.js';
 import { Traffic } from './traffic.js'; import { Airliner } from '../ground/airliner.js'; import { slimBridge } from '../ground/slim.js'; import { Ink, mesh } from '../ground/kit.js'; import { Apron } from './apron.js';
 import { destination, rng, wrap360, clamp, R, R2D, D2R } from '../geo.js';
 const LEN = 3807, RW = 46, PI = Math.PI, H = PI / 2, S2 = { a: [260, -460], b: [2776, -1048], w: 46 };
@@ -25,7 +25,7 @@ export const PERI95 = [[-1250, -150], [-1000, -560], [-100, -620], [260, -780], 
 const FIELDS = [[-1700, 200], [-620, 560], [-350, 760], [220, 1110], [760, 1110], [900, 1900], [-900, 2100], [-1900, 1300]]; // farmland then; the great terminal of 2010 stands here now
 function off(s, x, roads = true) { let b = Math.max(Math.abs(x) - RW / 2, s < -60 ? -60 - s : s > LEN + 60 ? s - LEN - 60 : -99); b = Math.min(b, near([S2.a, S2.b], s, x) - S2.w / 2); for (const l of LINES) if (roads || l.k !== 'r') b = Math.min(b, near(l.p, s, x) - l.w / 2); for (const p of PADS) { const e = near([...p, p[0]], s, x); b = Math.min(b, inside(p, s, x) ? -e : e); } return b; }
 // the grid makes the test cheap: the flight model asks for every wheel
-const CELL = 24, gr = new Map(), offQ = (s, x) => { const i = Math.round(s / CELL), j = Math.round(x / CELL), k = i * 4096 + j; let v = gr.get(k); if (v === undefined) gr.set(k, v = off(i * CELL, j * CELL)); return v > 26 ? v - 17 : v < -26 ? v + 17 : off(s, x); };
+const nearPave = under(off), CELL = 24, gr = new Map(), offQ = (s, x) => { const i = Math.round(s / CELL), j = Math.round(x / CELL), k = i * 4096 + j; let v = gr.get(k); if (v === undefined) gr.set(k, v = off(i * CELL, j * CELL)); return v > 26 ? v - 17 : v < -26 ? v + 17 : off(s, x); };
 const FLEET = [ // [type, livery, nose s, nose x, heading in the ground frame, bridge]
   ...[[38, 'a310', 'ai', 'gate4'], [108, 'b742', 'ai', 'gate3'], [178, 'a310', 'ai', 'gate6'], [246, 'a300', 'ia', 'gate4']].map(([d, k, l, g]) => { const f = d / 299, a = Math.atan2(233, 187); return [k, l, 296 + 233 * f, 861 - 187 * f, a, g]; }), ['b744ge', 'lh', 585, 757, PI - .076, 'gate3'], ['a310', 'ai', 590, 832, PI - .076, 'gate6'],
   ['a310', 'ai', 800, 440, H], ['a300', 'ia', 880, 438, H], ['b744rb', 'ba', 985, 440, H], ['b742', 'ai', 1500, 470, H], ['a300', 'ia', 1590, 440, H], ['a300', 'ia', 2560, 560, .3], ['b732', 'ia', 2640, 690, -H], ['a320', 'ia', 2700, 520, -.4], ['a310', 'ai', 3560, 520, H],
@@ -41,7 +41,7 @@ export const DELHI = {
   layout(Q, a) { const m = a.main, th = m.hdg * D2R, cl = Math.cos(a.p[0] * D2R), mk = p => { const E = (p[1] - m.a[1]) * D2R * R * cl, N = (p[0] - m.a[0]) * D2R * R; return [E * Math.sin(th) + N * Math.cos(th), E * Math.cos(th) - N * Math.sin(th)]; }; return { sd: -1, s0: 3000, al: 700, taxi: 200, a0: 236, aw: 240, mk }; },
   geo(a, s, x) { const m = a.main, [la, lo] = destination(m.a[0], m.a[1], m.hdg, s); return destination(la, lo, wrap360(m.hdg + 90), x); },
   pave(Q, a, lat, lon) { const [s, x] = Q.layout(a).mk([lat, lon]); if (s < -600 || s > 4900 || x < -1700 || x > 1150) return false; return offQ(s, x) < 1.5; },
-  blocked(s, x) { return inside(PERI95, s, x) || inside(FIELDS, s, x) || (Math.abs(x) < 130 && s > -1600 && s < 5300) || (s > -700 && s < 4900 && x < 1120 && x > -1400 && off(s, x) < 12); },
+  blocked(s, x) { return inside(PERI95, s, x) || inside(FIELDS, s, x) || (Math.abs(x) < 130 && s > -1600 && s < 5300) || (s > -700 && s < 4900 && x < 1120 && x > -1400 && nearPave(s, x, 12)); },
   stand(Q, a, k, big) { const [s, x] = big ? U1(0, 98) : U1(-36 + clamp(k, 0, 3) * 36, 74), [la, lo] = this.geo(a, s, x); return { lat: la, lon: lo, hdg: wrap360(a.main.hdg + 62), alt: a.e }; },
   taxi: () => [[3292, -440], [3322, -360], [3343, -250], [3345, -110], [3334, -36], [3300, -6], [3262, 0], [3180, 0]],
   build(Q, a) {
@@ -99,6 +99,8 @@ this.jets = []; const small = this.small; this.todo = shown.map(([k, l, s, x, h,
   },
   atlas: null, small: false,
   /** once a frame: tells the ground shader where the fence is, and brings in the next aircraft */
-  fence(e, a) { const u = e.terrain.u, F = this.F || (this.F = this.frm(a)), c = e.camE; u.uApO.value.set(F.o[0] - c[0], F.o[1] - c[1], F.o[2] - c[2]); u.uApF.value.set(...F.f); u.uApR.value.set(...F.r); u.uApB.value.set(-1500, 4500, -1500, 1350); this.n = (this.n || 0) + 1; if (this.todo?.length && this.n % 6 === 0) { const B = this.root, n = B ? B.children.length : 0; this.todo.shift()(); if (B) for (const c of B.children.slice(n)) casts(c); } const now = performance.now() / 1000, dt = Math.min(.1, now - (this.tl || now)); this.tl = now; if (this.traffic) this.traffic.update(dt); if (this.apron) { const d = [c[0] - F.o[0], c[1] - F.o[1], c[2] - F.o[2]], q = v => v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; this.apron.update(dt, q(F.f), q(F.r), q(F.u)); } if (this.jets?.length && this.n % 8 === 0) { const v = this.v || (this.v = new T.Vector3()); for (const j of this.jets) j.far(v.setFromMatrixPosition(j.g.matrixWorld).length()); } },
+  /** one of the pieces that are still to come */
+  step() { const B = this.root, k = B.children.length; this.todo.shift()(); for (const c of B.children.slice(k)) casts(c); },
+  fence(e, a) { const u = e.terrain.u, F = this.F || (this.F = this.frm(a)), c = e.camE; u.uApO.value.set(F.o[0] - c[0], F.o[1] - c[1], F.o[2] - c[2]); u.uApF.value.set(...F.f); u.uApR.value.set(...F.r); u.uApB.value.set(-1500, 4500, -1500, 1350); this.n = (this.n || 0) + 1; if (this.todo?.length && this.n % 6 === 0) this.step(); const now = performance.now() / 1000, dt = Math.min(.1, now - (this.tl || now)); this.tl = now; if (this.traffic) this.traffic.update(dt); if (this.apron) { const d = [c[0] - F.o[0], c[1] - F.o[1], c[2] - F.o[2]], q = v => v[0] * d[0] + v[1] * d[1] + v[2] * d[2]; this.apron.update(dt, q(F.f), q(F.r), q(F.u)); } if (this.jets?.length) { const v = this.v || (this.v = new T.Vector3()), j = this.jets[this.n % this.jets.length]; j.far(v.setFromMatrixPosition(j.g.matrixWorld).length()); } },
   season(win, tex) { this.atlas = tex; if (this.mats) { this.mats.leaf.map = tex; this.mats.leaf.needsUpdate = true; } }
 };

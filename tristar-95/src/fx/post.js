@@ -3,6 +3,7 @@ import * as T from '../../lib/three.module.min.js';
 import { FullScreen } from './fsq.js';
 import { SKY } from './atmosphere.js';
 import { CLOUD } from './clouds.js';
+import { MIST, MU } from './mist.js';
 const DEPTH = `uniform sampler2D tDepth; uniform mat4 uProjInv,uView2W,uProj; uniform vec4 uZ;
 bool isSky(float z){ return uZ.z>0.?z<=0.:z>=1.; }
 vec3 viewPos(vec2 uv,float z){ vec4 v=uProjInv*vec4(uv*2.-1.,uZ.z>0.?z:z*2.-1.,1.); return v.xyz/v.w; }
@@ -24,8 +25,9 @@ export class Pipeline {
   constructor(renderer, atm, clouds) {
     this.r = renderer; this.atm = atm; this.clouds = clouds; this.samples = 4; this.zp = new T.Vector4(1, 1e6, renderer.capabilities.reversedDepthBuffer ? 1 : 0, 0);
     this.mkEnl(); this.black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
-    this.u = { ...atm.u, ...clouds.su, tDepth: { value: null }, uProjInv: { value: new T.Matrix4() }, uView2W: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uW2V: { value: new T.Matrix4() }, uZ: { value: this.zp }, tCol: { value: null }, tG: { value: null }, tCloud: { value: null }, uCloudPx: { value: new T.Vector2() }, uSSR: { value: 1 }, uCloudOn: { value: 1 }, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uJit: { value: 0 }, uStars: { value: 0 }, uTint: { value: 1 }, uMoon: { value: new T.Vector3(0, 0, 1) }, uMoonI: { value: 0 }, tAo: { value: null }, uExpo: { value: 1 } };
-    this.comp = new FullScreen(SKY + CLOUD + DEPTH + `
+    this.u = { ...MU, ...atm.u, ...clouds.su, tDepth: { value: null }, uProjInv: { value: new T.Matrix4() }, uView2W: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uW2V: { value: new T.Matrix4() }, uZ: { value: this.zp }, tCol: { value: null }, tG: { value: null }, tCloud: { value: null }, uCloudPx: { value: new T.Vector2() }, uSSR: { value: 1 }, uCloudOn: { value: 1 }, uAmb: { value: new T.Color() }, uSunC: { value: new T.Color() }, uJit: { value: 0 }, uStars: { value: 0 }, uTint: { value: 1 }, uMoon: { value: new T.Vector3(0, 0, 1) }, uMoonI: { value: 0 }, tAo: { value: null }, uExpo: { value: 1 } };
+    this.comp = new FullScreen(SKY + CLOUD + DEPTH + MIST + `
+      uniform vec3 uMistF,uMistG;
       uniform sampler2D tCol,tG,tCloud,tAo; uniform float uExpo; uniform vec2 uCloudPx; uniform mat4 uW2V; uniform float uSSR,uCloudOn,uJit,uStars,uMoonI; uniform vec3 uAmb,uSunC,uMoon; in vec2 vUv; out vec4 o;
       vec3 octD(vec2 e){ vec3 n=vec3(e,1.-abs(e.x)-abs(e.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return normalize(n); }
       float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -47,6 +49,7 @@ export class Pipeline {
             c+=F*g.z*mix(rl,hc,hit); }
           vec3 Tr; vec3 S=scatter(uUp*uCamR,d,dist/1000.,8,Tr); c=c*Tr+S; }
         if(uCloudOn>.5){ vec4 k=cloudUp(vUv,sky?1e7:lz); c=c*k.a+k.rgb; }
+        { float D=sky?1e6:length(viewPos(vUv,z)), t=mistTau(d,D); if(t>0.){ float n=textureLod(tShape,d*min(D,1400.)/9600.*4.+uO0*4.,0.).g, n2=textureLod(tShape,d*min(D,350.)/9600.*15.+uO0*15.,0.).g; n=smoothstep(.15,.85,n*.6+n2*.4); t*=mix(1.,.62+.76*n,smoothstep(.0004,.002,uMist.x)); float e=exp(-t), m=max(0.,dot(d,uSunDir)); c=c*e+(uMistF*(.94+.12*dot(d,uUp)+.12*n)+uMistG*(pow(m,5.)+3.*pow(m,40.)))*(1.-e); } }
         o=vec4(c,1.); }`, this.u);
     const q = () => ({ value: null });
     { const own = { tDepth: q(), uProjInv: { value: new T.Matrix4() }, uProj: { value: new T.Matrix4() }, uView2W: { value: new T.Matrix4() }, uZ: { value: new T.Vector4() }, px: { value: new T.Vector2() } }; this.uAo = { ...own, uRad: { value: new T.Vector3() } }; this.ao = new FullScreen(GTAO, this.uAo); this.uBl = { ...own, t: q(), dir: { value: new T.Vector2() } };

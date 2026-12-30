@@ -12,11 +12,12 @@ const RWY = -245, HALF = 1650, BOX = 3900, E1 = 640, smooth = (a, b, x) => { con
 const rim = (X, Z) => Math.hypot(Math.max(Math.abs(X) - BOX, 0), Math.max(Math.abs(Z) - BOX, 0));
 /** airfield metres (s east along the main runway, x to its right) to the stand frame, and back */
 const st = (s, x) => [RWY - x, s - HALF], af = (X, Z) => [Z + HALF, RWY - X];
+import { MIST, MU } from '../fx/mist.js';
 const HEAD = 'precision highp float; precision highp int; precision highp sampler2D;\n';
 /** the lamps of the field and the town, for the pass that adds light to the finished picture */
 function lampMat(U, pipe) {
-  return new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, tDepth: { value: null }, uZ: { value: pipe.zp }, uRes: { value: new T.Vector2() }, uCam: { value: new T.Vector3() }, uGain: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor,
-    vertexShader: HEAD + `in vec3 position, aC, aK; in vec2 aD; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uCam; uniform float uT, uN, uGain; uniform vec2 uRes; out vec3 vC; out float vZ;
+  return new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: { ...U, ...MU, tDepth: { value: null }, uZ: { value: pipe.zp }, uRes: { value: new T.Vector2() }, uCam: { value: new T.Vector3() }, uGain: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor,
+    vertexShader: HEAD + MIST + `in vec3 position, aC, aK; in vec2 aD; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; uniform vec3 uCam,cameraPosition; uniform float uT, uN, uGain; uniform vec2 uRes; out vec3 vC; out float vZ;
 void main(){ vec4 v=viewMatrix*modelMatrix*vec4(position,1.); float d=length(v.xyz), k=aK.y, b=mix(.05,1.,uN); vec3 c=aC; vec2 h=uCam.xz-position.xz;
  if(k>.5&&k<2.5){ float s=sin(uT*5.5); b=max(b,.55)*step(0.,k<1.5?s:-s)*1.6; }
  else if(k>2.5&&k<3.5){ float an=degrees(atan(uCam.y-position.y,length(h))); c=mix(vec3(1.,.05,.02),vec3(1.,.93,.80),smoothstep(aK.z-.04,aK.z+.04,an)); b=max(1.5*smoothstep(.1,.5,dot(normalize(h),aD)),.03)*(3.-2.*uN); }
@@ -24,7 +25,7 @@ void main(){ vec4 v=viewMatrix*modelMatrix*vec4(position,1.); float d=length(v.x
  else if(k>4.5&&k<5.5){ float f=fract(uT*2.-aK.z); b=(b+.6)*3.*step(f,.10); }
  else if(k>5.5&&k<6.5) b=max(b,.35)*(smoothstep(-.05,.35,dot(normalize(h),aD))*.94+.06);
  else if(k>6.5) b=uN*uN*1.15;
- float px=aK.x*uRes.y*.62/max(d,.1), s=clamp(px,1.6,8.+52.*uN); vC=c*b*uGain*(min(1.,px*px/(s*s)*2.2+.02))*exp(-d/38000.); vZ=-v.z; gl_PointSize=s*2.2; gl_Position=projectionMatrix*v; if(b<.004) gl_Position=vec4(2.,2.,2.,1.); }`,
+ float px=aK.x*uRes.y*.62/max(d,.1), s=clamp(px,1.6,8.+52.*uN); vC=c*b*uGain*(min(1.,px*px/(s*s)*2.2+.02))*exp(-d/38000.-.8*mistTau(normalize((modelMatrix*vec4(position,1.)).xyz-cameraPosition),d)); vZ=-v.z; gl_PointSize=s*2.2*(1.+1.5*(1.-exp(-uMist.x*400.))); gl_Position=projectionMatrix*v; if(b<.004) gl_Position=vec4(2.,2.,2.,1.); }`,
     fragmentShader: HEAD + `uniform sampler2D tDepth; uniform vec4 uZ; uniform vec2 uRes; float linZ(float z){ return uZ.z>0.?uZ.x*uZ.y/(uZ.x+z*(uZ.y-uZ.x)):uZ.x*uZ.y/(uZ.y-z*(uZ.y-uZ.x)); }
 in vec3 vC; in float vZ; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; if(linZ(texture(tDepth,gl_FragCoord.xy/uRes).r)<vZ*.997-.6) discard; float g=exp(-r*9.)+.10*exp(-r*2.5)*(1.-r); o=vec4(vC*g,0.); }` });
 }
@@ -84,7 +85,7 @@ export const BOMBAY = {
     skin: { code: 'BOM', city: 'Bombay' }, under: () => 'stone', uv: (x, z) => [x, z], floor(x, z, y) { const A = B.AP; if (!B.done) return 0; if (rim(x, z) > 500 || cutAt(x, z, 1)) return null; const t = A.tw.floor(x, z, y); if (t !== undefined) return t; const j = this.jetty(x, z, y); if (j !== undefined) return j; if (x > 62) { const h = A.halls.floor(x, z, y) ?? A.sahar.floor(x, z, y); if (h !== undefined || A.halls.owns(x, z, y)) return h ?? null; } if (x > 49.4 && x < 66 && Math.abs(z) < 210) return null; return 0; }, tick() { } };
   },
   first(e) {
-    const g = this.root, th = this.thrift, A = this.AP; this.D.add(g); this.placed = true; if (this.on) return; this.on = 1; g.visible = true; g.updateMatrixWorld(true); this.glow = []; g.traverse(o => { if (o.isPoints && o.material.isShaderMaterial) { const m = lampMat(o.material.uniforms, e.pipe), p = new T.Points(o.geometry, m); p.frustumCulled = false; p.matrixAutoUpdate = false; p.renderOrder = 3; e.fx.add(p); o.layers.mask = 0; this.glow.push([o, p]); } });
+    const g = this.root, th = this.thrift, A = this.AP; this.D.add(g); this.placed = true; if (this.hush) g.visible = false; if (this.on) return; this.on = 1; g.visible = true; g.updateMatrixWorld(true); this.glow = []; g.traverse(o => { if (o.isPoints && o.material.isShaderMaterial) { const m = lampMat(o.material.uniforms, e.pipe), p = new T.Points(o.geometry, m); p.frustumCulled = false; p.matrixAutoUpdate = false; p.renderOrder = 3; e.fx.add(p); o.layers.mask = 0; this.glow.push([o, p]); } });
     { // everything in this world also writes the second picture, and by night the sky lights it no more than it should. What is shared with aircraft is copied first
       const kit = new Set(Object.values(kitMat()).filter(m => m?.isMaterial)), twin = new Map(), swap = m => { if (!kit.has(m)) return m; let c = twin.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; twin.set(m, c); } return c; }, seen = new Set([this.ST.ground.material]), F = 'void main() {\n#include <dithering_fragment>\n}';
       const light = s => { s.uniforms.uDim = this.dim; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uDim;\nvoid main() {').replace('#include <lights_fragment_end>', '#if defined( RE_IndirectDiffuse )\n irradiance*=uDim; iblIrradiance*=uDim;\n#endif\n#if defined( RE_IndirectSpecular )\n radiance*=uDim;\n#endif\n#include <lights_fragment_end>'); };
@@ -93,7 +94,7 @@ export const BOMBAY = {
   },
   /** once a frame from the India game. e: engine, ac: {x lat, lon, alt, gs, ground}: the player's aircraft */
   fence(e, a) {
-    const u = e.terrain.u; u.uApB.value.set(0, 0, 0, 0); if (!this.done || !this.D) return; if (!this.placed) this.first(e); const g = this.root, now = performance.now() / 1000, dt = Math.min(.1, now - (this.tl || now)); this.tl = now; this.D.updateWorldMatrix(true, true); const C = this.C || (this.C = new T.Vector3()); C.set(0, 0, 0); g.worldToLocal(C); const far = Math.hypot(C.x, C.z); g.visible = far < 34000; this.near = g.visible && far < 9000; for (const [, p] of this.glow) p.visible = g.visible; if (!g.visible) return;
+    const u = e.terrain.u; u.uApB.value.set(0, 0, 0, 0); if (!this.done || !this.D) return; if (!this.placed) this.first(e); const g = this.root, now = performance.now() / 1000, dt = Math.min(.1, now - (this.tl || now)); this.tl = now; this.D.updateWorldMatrix(true, true); const C = this.C || (this.C = new T.Vector3()); C.set(0, 0, 0); g.worldToLocal(C); const far = Math.hypot(C.x, C.z); g.visible = far < 34000 && !this.hush; this.near = g.visible && far < 9000; for (const [, p] of this.glow) p.visible = g.visible; if (!g.visible) return;
     const A = this.AP, n = e.night, px = e.pipe.h; this.ctrl(dt); A.tick(dt, e.cam.position, px, .0001); if (this.nk !== (n * 40 | 0)) { this.nk = n * 40 | 0; A.update(n, .8); this.ST.update(n); A.town.sea.userData.U.uN.value = n; } const x = this.lift = 1 / Math.max(.05, e.exposure); this.U.uFl.value.setRGB(1, .72, .42).multiplyScalar(n * .20); this.dim.value = 1 - .80 * n; for (const [o, p] of this.glow) { p.matrix.copy(o.matrixWorld); p.matrixWorld.copy(o.matrixWorld); const m = p.material.uniforms; m.tDepth.value = e.pipe.main.depthTexture; m.uRes.value.set(e.pipe.w, e.pipe.h); m.uCam.value.copy(C); m.uGain.value = 5 * n + 6 * (1 - n); } void x;
     A.town.sea.userData.U.uT.value += dt; if (!this.J.hand) this.J.update(dt, n); this.thrift.update(e.cam, px);
   },

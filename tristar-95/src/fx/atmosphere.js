@@ -74,7 +74,7 @@ export class Atmosphere {
     const u = this.u; u.uUp.value.copy(up); u.uSunDir.value.copy(sun); u.uCamR.value = 6371 + Math.max(2, camAlt) / 1000; u.uHaze.value = haze;
     if (Math.abs(haze - this.lastHaze) > .02) { this.lastHaze = haze; this.pTrans.render(this.r, this.trans); this.pMulti.render(this.r, this.multi); }
     this.pSky.render(this.r, this.sky);
-    if ((this.t -= dt) < 0) { this.t = .7; this.pAmb.render(this.r, this.small); this.r.readRenderTargetPixels(this.small, 0, 0, 4, 4, this.buf); const b = this.buf; if (isFinite(b[0])) { this.ambient.setRGB(b[0], b[1], b[2]); this.horizon.setRGB(b[32], b[33], b[34]); } }
+    if ((this.t -= dt) < 0) { this.t = .7; this.pAmb.render(this.r, this.small); const take = () => { const b = this.buf; if (isFinite(b[0])) { this.ambient.setRGB(b[0], b[1], b[2]); this.horizon.setRGB(b[32], b[33], b[34]); } }; /* once the picture runs, the numbers are fetched when the graphics chip has them, without waiting for it */ if ((this.nr = (this.nr || 0) + 1) < 4) { this.r.readRenderTargetPixels(this.small, 0, 0, 4, 4, this.buf); take(); } else if (!this.wait) { this.wait = 1; const g = this.r.getContext(); this.r.readRenderTargetPixelsAsync(this.small, 0, 0, 4, 4, this.buf).then(() => { g.bindBuffer(g.PIXEL_PACK_BUFFER, null); this.wait = 0; take(); }, () => { this.nr = 0; this.wait = 0; }); g.bindBuffer(g.PIXEL_PACK_BUFFER, null); /* three leaves its buffer bound while it waits, and anyone else who reads would hit it */ } }
     this.sunAt(camAlt, sun.dot(up), this.sunCol);
   }
 }

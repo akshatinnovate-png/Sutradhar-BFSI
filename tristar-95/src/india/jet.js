@@ -1,7 +1,8 @@
 // Six-degree-of-freedom flight model shared by the airliners you can take over India: one set of equations, and for every type its own sheet of figures (AC).
 // AC.eng = [height of the thrust line over the centre of gravity, arm to starboard, share of thrust turned round in reverse] for each engine.
 // Model axes: X forward, Y up, Z starboard. Position and velocity in ECEF metres.
-import { R, D2R, R2D, KT, FT, clamp, lerp, smooth, enu, geodetic, ecef, wrap180, wrap360, noise2 } from '../geo.js';
+import { gust } from './gust.js';
+import { R, D2R, R2D, KT, FT, clamp, lerp, smooth, enu, geodetic, ecef, wrap180, wrap360 } from '../geo.js';
 import { isa, cas, qrot, attitude } from '../fdm.js';
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], qinv = q => [-q[0], -q[1], -q[2], q[3]];
 export const jet = AC => {
@@ -32,7 +33,7 @@ export const jet = AC => {
       this.nh[i] += ((on ? .60 + .42 * Math.pow(x, .55) + .06 * clamp(n / .23, 0, 1) : Math.min(.12, V0 * .001)) * (on ? clamp(n / .2, 0, 1) : 1) - this.nh[i]) * dt / 1.8; this.np[i] = Math.min(1, n / .23 * .8); this.tq[i] = n; this.itt[i] += ((on ? 420 + 440 * Math.pow(x, 1.2) + (n < .2 ? 160 : 0) : 20) - this.itt[i]) * dt / 2.5; this.oilT[i] += ((on ? 80 + 25 * x : 15) - this.oilT[i]) * dt / 60; }
     this.fuel = Math.max(0, this.fuel - this.ff * dt);
     // --- air data in model axes
-    const v = qrot(qinv(this.q), this.va); let V = Math.max(this.tas, .5); const tb = this.turb; if (tb > 0 && V > 30) { const t = this.t, k = tb * (agl < 300 ? .6 + agl / 750 : 1) * 1.2; v[1] += (noise2(t * .55, 3) * 1.6 + noise2(t * 1.7, 9) * .8 + noise2(t * 4.1, 1) * .3) * k * 2; v[2] += (noise2(t * .5, 77) * 1.4 + noise2(t * 1.9, 41) * .6) * k * 1.6; }
+    const v = qrot(qinv(this.q), this.va); let V = Math.max(this.tas, .5); const gu = this.gu || (this.gu = [0, 0, 0, 0]); if (this.turb > 0 && V > 30) { gust(this.t, this.turb, V, agl, gu); v[0] += gu[0]; v[1] += gu[1]; v[2] += gu[2]; } else gu.fill(0);
     const al = Math.atan2(-v[1], Math.max(v[0], .1)), be = Math.asin(clamp(v[2] / V, -1, 1)); this.alpha = al * R2D; this.beta = be * R2D; const q = .5 * at.rho * V * V, [p, , r0] = this.w, yr = -this.w[1], qr = r0, ch = AC.c / (2 * V), bh = AC.b / (2 * V);
     // --- controls: CWS (control-wheel steering) converts stick into attitude rate, as the TriStar's AFCS could
     let de, da, dr = c.yaw; const qS = clamp(8000 / Math.max(q, 1400), .32, 2.6);
@@ -51,7 +52,7 @@ export const jet = AC => {
     const pg = 1 / Math.sqrt(1 - Math.min(M, .82) ** 2 * .72), ge = clamp(agl / AC.b, .03, 1), gef = 1 - .55 * Math.exp(-3.8 * ge), dcl = tab(AC.dCL), clm = (tab(AC.cls) - Math.max(0, M - .5) * .9) * (1 - .22 * this.spoil), a0 = .28 + 5.0 * pg * al + dcl * (1 + .08 * (1 - ge)); const lin = a0 - .42 * this.spoil * (1 + .5 * dcl); let CL; const kn = clm - .22; if (lin > kn) { const o = lin - kn; CL = o < .44 ? kn + o - o * o / .88 : Math.max(.55, clm - (o - .44) * .62); } else CL = Math.max(lin, -.9);
     this.stall = lin > clm - .17 && !this.onGround; this.lift = lin / clm; const Mdd = (AC.mdd || .858) - .09 * Math.max(0, CL - .3), cw = M > Mdd - .06 ? 18 * Math.pow(Math.max(0, M - (Mdd - .06)), 3) + (M > Mdd ? (M - Mdd) * .35 : 0) : 0, CD = (AC.cd0 || .0178) + .044 * CL * CL * gef + tab(AC.dCD) + .0190 * this.gear + .055 * this.spoil + cw + .5 * be * be + (lin > clm ? (lin - clm) * .35 : 0); this.cl = CL; this.cd = CD;
     const CY = -.90 * be + .07 * this.rud, ca = Math.cos(al), sa = Math.sin(al), qSn = q * AC.S; const Fb = [qSn * (CL * sa - CD * ca) + Fx, qSn * (CL * ca + CD * sa), qSn * CY];
-    const Cl = -.14 * be - .46 * p * bh + .16 * (CL + .2) * yr * bh + .058 * this.ail + .009 * this.rud, Cn = .16 * be - .034 * p * bh * CL - .28 * yr * bh + .066 * this.rud - .003 * this.ail, Cm = .034 - 1.10 * al - 25 * qr * ch - .012 * dcl + this.stab * .031 + .32 * this.elev + (lin > clm ? -.28 * (lin - clm) : 0) - .012 * this.gear + .01 * this.spoil;
+    const Cl = -.14 * be - .46 * p * bh + .16 * (CL + .2) * yr * bh + .058 * this.ail + .009 * this.rud + gu[3], Cn = .16 * be - .034 * p * bh * CL - .28 * yr * bh + .066 * this.rud - .003 * this.ail, Cm = .034 - 1.10 * al - 25 * qr * ch - .012 * dcl + this.stab * .031 + .32 * this.elev + (lin > clm ? -.28 * (lin - clm) : 0) - .012 * this.gear + .01 * this.spoil;
     const Mb = [qSn * AC.b * Cl, -(qSn * AC.b * Cn) + My, qSn * AC.c * Cm + Mz]; // yaw moment is about -Y for nose-right
     // --- ground reaction
     const F = qrot(this.q, Fb); let any = false; const gh = this.alt - agl; let compMain = 0;
