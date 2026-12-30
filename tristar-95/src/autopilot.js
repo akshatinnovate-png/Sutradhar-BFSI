@@ -11,7 +11,7 @@ export class Autopilot {
   ils() { // deviation from the selected runway: rwy = {lat,lon (threshold), hdg, elev, len}
     const r = this.rwy; if (!r) return null; const f = this.f, d = distance(r.lat, r.lon, f.lat, f.lon), t = (bearing(r.lat, r.lon, f.lat, f.lon) - r.hdg) * D2R, along = -d * Math.cos(t), x = d * Math.sin(t); const td = along + 300, h = f.alt - (f.gh ?? 4.6) - r.elev; return { along, x, h, loc: Math.atan2(x, along + r.len + 300) * R2D, gs: Math.atan2(h, Math.max(td, 1)) * R2D - 3, dme: d / NMi, ghs: td * Math.tan(3 * D2R) }; }
   update(dt) {
-    const f = this.f, o = {}; const I = this.ils(); this.dev = I;
+    const f = this.f, o = {}; const I = this.ils(); this.dev = I; if (this.lat !== 'APP') this.loc = this.gsCap = false;
     if (this.at && !f.crash) { // autothrottle on speed (or Mach above the change-over)
       let tgt = this.spd; if (this.mach > 0) { tgt = Math.min(365, cs(this.mach, f)); } this.tgtIas = tgt; const e = tgt - f.ias, acc = (f.ias - (this.pi ?? f.ias)) / Math.max(dt, .001); this.pi = f.ias; this.ac = lerp(this.ac || 0, acc, Math.min(1, dt * 1.5)); const idle = this.flare && (f.agl - 5) < 14; if (idle) this.thI = Math.max(0, this.thI - dt * .22); else { this.thI = clamp(this.thI + clamp(e * .0045 - this.ac * .075, -.09, .09) * dt * 3, 0, .98); } if (this.toga) { this.thI = .98; } const c = idle ? this.thI : clamp(this.thI + e * .008 - this.ac * .02, 0, .98); f.ctl.thr = f.ctl.thr.map(() => c); } else { this.thI = f.ctl.thr[0]; this.pi = f.ias; }
     if (!this.on || f.crash) return null;

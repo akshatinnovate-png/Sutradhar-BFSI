@@ -4,7 +4,7 @@ import { MODES, BAY, onPavement } from './runways.js';
 const RW = a => a.m?.id || '27', anyRwy = '(09|9|27|14|32)';
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'], WORDS = { zero: 0, oh: 0, one: 1, two: 2, three: 3, tree: 3, four: 4, fower: 4, five: 5, fife: 5, six: 6, seven: 7, eight: 8, ait: 8, nine: 9, niner: 9 };
 /** text as it is said on the air: figures one at a time */
-export const spoken = t => t.replace(/(\d)\.(\d)/g, '$1 decimal $2').replace(/\b(\d+),(\d{3})\b/g, (_, a) => a + ' thousand').replace(/\d+/g, d => [...d].map(c => NUM[c]).join(' ')).replace(/\bQNH\b/g, 'Q N H').replace(/\bAlpha\b/g, 'alpha');
+export const spoken = t => t.replace(/(\d)\.(\d)/g, '$1 decimal $2').replace(/\b(\d+),(\d{3})\b/g, (_, a, b) => a + ' thousand' + (+b ? ' ' + +b[0] + ' hundred' : '')).replace(/\d+/g, d => [...d].map(c => NUM[c]).join(' ')).replace(/\bQNH\b/g, 'Q N H').replace(/\bAlpha\b/g, 'alpha');
 const norm = t => ' ' + t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\b([a-z]+)\b/g, (w) => w in WORDS && w !== 'oh' ? WORDS[w] : w).replace(/(\d) (?=\d)/g, '$1').replace(/\s+/g, ' ').trim() + ' ';
 export const LABEL = { stand: 'At Gate 5', push: 'Pushing back', pushed: 'Ready to taxi', out: 'Taxiing out', approach: 'On final', around: 'Going around', circuit: 'In the circuit', cruise: 'En route', roll: 'Landing roll', back: 'Taxiing', home: 'Taxiing in', hold: 'Holding short', line: 'Lining up', go: 'On the runway' };
 const DO = {
