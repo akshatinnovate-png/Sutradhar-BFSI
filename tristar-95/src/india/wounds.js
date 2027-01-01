@@ -40,7 +40,7 @@ export class Wounds {
     if (what === 'flap') { this.lost.push(n + 'flap panel'); o.roll += sg * .006; o.cd += .006; o.shake += .15; this.spot([X.wash[0] - 2, .3, sg * tip * .42], X.big ? 2.3 : 1.2, 1.5); }
     if (what === 'elevator') { this.lost.push('part of an elevator'); h.kE *= .6; o.shake += .25; this.spot([-(X.foot.s0 > 20 ? X.AC.b * .5 : 11.5), 2.2, sg * tip * .2], X.big ? 2 : 1.1, 1.5); this.d[2] = Math.max(this.d[2], .8); }
     if (what === 'tip') { this.cut[side] = Math.min(this.cut[side], .84); this.lost.push(n + 'wing tip'); o.roll += sg * .018; o.lift *= .94; o.cd += .008; o.shake += .2; this.d[side] = Math.max(this.d[side], 1); this.fly([X.wash[0] - 4, .6, sg * tip * .9], 26); }
-    if (what === 'tail') { this.aft = X.id === 'atr' ? 6.6 : X.id === 'b737' ? 9.5 : X.id === 'b747' ? 21 : 15.5; this.lost.push('the tail'); this.d[2] = 2; this.fly([-this.aft - 2, .5, 0], 20); return 'the tail'; }
+    if (what === 'tail') { this.aft = X.id === 'atr' ? 6.6 : X.id === 'b737' ? 9.5 : X.id === 'b747' ? 21 : X.id === 'a320' ? 12 : 15.5; this.lost.push('the tail'); this.d[2] = 2; this.fly([-this.aft - 2, .5, 0], 20); return 'the tail'; }
     if (what === 'rudder') { this.lost.push('part of the rudder'); h.kR *= .4; o.shake += .2; this.d[2] = Math.max(this.d[2], .8); } this.fly([-6, .4, sg * tip * .5], 10); return this.lost.at(-1);
   }
   /** minutes until a part gives way, or null when nothing eats at it */

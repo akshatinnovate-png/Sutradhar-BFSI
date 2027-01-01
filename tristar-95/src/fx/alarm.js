@@ -4,6 +4,7 @@ const cl = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2;
 export const DECKS = {
   atr: { red: 'crc', amb: 'sc', over: 'clack', stall: ['shaker', 'cricket'], ap: 'charge', cfg: 'crc', gear: 'crc', cab: 'crc', alt: 'tone' },
   a300: { red: 'crc', amb: 'sc', over: 'clack', stall: ['shaker', 'cricket'], ap: 'charge', cfg: 'crc', gear: 'crc', cab: 'crc', alt: 'tone' },
+  a320: { red: 'crc', amb: 'sc', over: 'crc', stall: ['cricket'], ap: 'charge', cfg: 'crc', gear: 'crc', cab: 'crc', alt: 'tone' },
   b737: { red: 'pulse', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'wail', cfg: 'pulse', gear: 'horn', cab: 'pulse', alt: 'chord' },
   b747: { red: 'siren', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'siren', cfg: 'pulse', gear: 'horn', cab: 'pulse', alt: 'chord' },
   tristar: { red: 'pulse', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'warble', cfg: 'pulse', gear: 'horn', cab: 'pulse', alt: 'chord' }

@@ -9,7 +9,7 @@ import { Crowd } from '../cabin/crowd.js'; import { holdall } from '../cabin/emb
 const H = Math.PI / 2, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = t => (t = cl(t), t * t * (3 - 2 * t)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), conj = q => [-q[0], -q[1], -q[2], q[3]], M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P3 = new T.Vector3(), S3 = new T.Vector3(), Z0 = new T.Matrix4().makeScale(0, 0, 0);
 const COL = ['#2b3346', '#5a1f1b', '#26392c', '#3a2c22', '#1d1f22', '#6b5130', '#4b4f58', '#7a2e3a', '#214a58'];
 /** which hold door is worked, where the stair truck stands and how many pieces there are */
-const JOB = { atr: { s: [3.92, 5.10], h: [-.70, .82], sg: -1, bags: 18, carts: 2 }, a300: { s: [33.0, 34.8], h: [-2.05, -.55], sg: 1, bags: 36, carts: 3 }, b747: { s: [46.6, 48.5], h: [-2.45, -.80], sg: 1, bags: 42, carts: 3 }, tristar: { sg: 1, bags: 36, carts: 3 } };
+const JOB = { atr: { s: [3.92, 5.10], h: [-.70, .82], sg: -1, bags: 18, carts: 2 }, a300: { s: [33.0, 34.8], h: [-2.05, -.55], sg: 1, bags: 36, carts: 3 }, a320: { s: [22.6, 24.2], h: [-1.85, -.70], sg: 1, bags: 30, carts: 2 }, b747: { s: [46.6, 48.5], h: [-2.45, -.80], sg: 1, bags: 42, carts: 3 }, tristar: { sg: 1, bags: 36, carts: 3 } };
 export class Unload {
   /** c: {f, frame, cab, walk, snd, voice, note, small, e, role(), done(stat)} */
   constructor(c) { this.c = c; this.on = false; this.st = ''; this.jobs = []; this.pool = []; }
