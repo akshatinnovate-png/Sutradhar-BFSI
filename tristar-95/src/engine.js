@@ -31,7 +31,10 @@ export const LADDER = [
   { px: 1, samples: 4, clouds: .45, steps: 58, detail: 2.1, ssr: 1, rays: 1, shadow: 2048, scatter: 1 }, { px: .88, samples: 4, clouds: .4, steps: 52, detail: 2.0, ssr: 1, rays: 1, shadow: 2048, scatter: .85 }, { px: .8, samples: 4, clouds: .36, steps: 46, detail: 1.85, ssr: 1, rays: 1, shadow: 2048, scatter: .8 },
   { px: .72, samples: 0, clouds: .33, steps: 40, detail: 1.7, ssr: 0, rays: 1, shadow: 1024, scatter: .7, ao: 1 }, { px: .64, samples: 0, clouds: .30, steps: 34, detail: 1.55, ssr: 0, rays: 0, shadow: 1024, scatter: .6, ao: 1 }, { px: .56, samples: 0, clouds: .26, steps: 28, detail: 1.4, ssr: 0, rays: 0, shadow: 1024, scatter: .5, ao: 0 }, { px: .48, samples: 0, clouds: .24, steps: 24, detail: 1.3, ssr: 0, rays: 0, shadow: 1024, scatter: .4, ao: 0 }];
 /** what each choice may use of it: [best step, lightest step, pictures a second to hold]. They do not overlap, only "auto" may use everything */
-export const LOOKS = { auto: [0, 9, 57], best: [0, 2, 40], mid: [3, 5, 50], fast: [6, 9, 57] };
+const B0 = LADDER[2];
+/** Best on a chip that cannot draw it at full size: everything stays in the picture, and sharpness is traded where the eye looks last (a big screen's every pixel, the clouds' finest steps, the shadow map), so that it is smooth as well */
+export const FINE = [LADDER[0], LADDER[1], B0, { ...B0, samples: 2, clouds: .45, steps: 60, shadow: 2048 }, { ...B0, px: .9, samples: 2, clouds: .42, steps: 54, shadow: 2048 }, { ...B0, px: .8, samples: 2, clouds: .38, steps: 48, shadow: 2048, detail: 2.2 }, { ...B0, px: .72, samples: 2, clouds: .35, steps: 42, shadow: 2048, detail: 2.0, scatter: 1 }];
+export const LOOKS = { auto: [0, 9, 57], best: [0, 6, 54, FINE], mid: [3, 5, 50], fast: [6, 9, 57] };
 export class Engine {
   constructor(canvas, airports, opt = {}) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: !opt.noRev, stencil: false }); r.autoClear = false; r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;
