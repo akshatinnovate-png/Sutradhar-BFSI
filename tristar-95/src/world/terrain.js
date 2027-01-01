@@ -162,6 +162,10 @@ export class Terrain {
     if (this.tex.size > 260) for (const [k, e] of this.tex) if (this.frame - e.t > 400 && e.st !== 1) { e.a && e.a.dispose(); e.b && e.b.dispose(); this.tex.delete(k); }
   }
   /** rendered ground height (m) and whether it is water */
+  /** what covers the land at a point, 0..1 each: trees, crops, water, houses; null when that tile has not been read */
+  cover(lat, lon) {
+    const u = mercX(lon), v = mercY(lat); for (const z of [15, 14, 13, 12]) { const k = 2 ** z, x = Math.floor(u * k), y = Math.floor(v * k), n = this.nodes.get(K(z, x, y)); if (!n?.lc) continue; const p = (Math.min(32, Math.round((v * k - y) * 32)) * 33 + Math.min(32, Math.round((u * k - x) * 32))) * 4; return [n.lc[p] / 255, n.lc[p + 1] / 255, n.lc[p + 2] / 255, n.lc[p + 3] / 255]; } return null;
+  }
   heightAt(lat, lon) {
     const u = mercX(lon), v = mercY(lat); for (let z = this.maxZ; z >= 4; z--) { const k = 2 ** z, x = Math.floor(u * k), y = Math.floor(v * k), n = this.nodes.get(K(z, x, y)); if (n && n.st === 2) { const X = clamp((u * k - x) * N, 0, N - 1e-6), Y = clamp((v * k - y) * N, 0, N - 1e-6), i = X | 0, j = Y | 0, a = X - i, b = Y - j, w = N + 1, h = n.ht, o = j * w + i; this.hz = z; const t = n.nrm.image.data[((j * 2) * 129 + i * 2) * 4 + 2]; this.lastWater = n.sea || t > 128; return (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + w] * (1 - a) + h[o + w + 1] * a) * b; } } this.hz = 0; this.lastWater = false; return 0;
   }
