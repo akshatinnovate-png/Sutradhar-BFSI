@@ -5,7 +5,7 @@ const R = Math.random, NAME = ['left wing', 'right wing', 'tail', 'hold'], HOLD 
 export class Wounds {
   constructor(T) { this.T = T; this.reset(); }
   reset() {
-    this.d = [0, 0, 0, 0]; /* 0 whole .. 2 gone: left wing, right wing, tail, hull */ this.rate = [0, 0, 0, 0]; this.said = [0, 0, 0, 0]; this.tank = [0, 0]; /* 0 tight, 1 leaks, 2 the leak burns */ this.spots = []; this.cut = [1, 1]; this.lost = []; this.st = 0; this.g = 1; this.own = { roll: 0, yaw: 0, cd: 0, lift: 1, shake: 0, leak: 0, cg: 0 }; this.bt = 6; this.was = false; this.hits = []; this.bits = []; this.knock = 0; this.worst = [1, -1]; this.ver = (this.ver || 0) + 1; this.wroll = this.wyaw = this.wcd = this.wleak = this.wshake = 0; this.wl = 1; this.t0 = this.t1 = null;
+    this.d = [0, 0, 0, 0]; /* 0 whole .. 2 gone: left wing, right wing, tail, hull */ this.rate = [0, 0, 0, 0]; this.said = [0, 0, 0, 0]; this.tank = [0, 0]; /* 0 tight, 1 leaks, 2 the leak burns */ this.spots = []; this.cut = [1, 1]; this.aft = 1e3; /* metres behind the middle where the body ends now */ this.lost = []; this.st = 0; this.g = 1; this.own = { roll: 0, yaw: 0, cd: 0, lift: 1, shake: 0, leak: 0, cg: 0 }; this.bt = 6; this.was = false; this.hits = []; this.bits = []; this.knock = 0; this.worst = [1, -1]; this.ver = (this.ver || 0) + 1; this.wroll = this.wyaw = this.wcd = this.wleak = this.wshake = 0; this.wl = 1; this.t0 = this.t1 = null;
   }
   /** which part of the aircraft engine i hangs on */
   side(i) { const e = X.AC.eng?.[i]; return e ? (Math.abs(e[1]) < 1 ? 2 : e[1] < 0 ? 0 : 1) : i ? 1 : 0; }
@@ -40,6 +40,7 @@ export class Wounds {
     if (what === 'flap') { this.lost.push(n + 'flap panel'); o.roll += sg * .006; o.cd += .006; o.shake += .15; this.spot([X.wash[0] - 2, .3, sg * tip * .42], X.big ? 2.3 : 1.2, 1.5); }
     if (what === 'elevator') { this.lost.push('part of an elevator'); h.kE *= .6; o.shake += .25; this.spot([-(X.foot.s0 > 20 ? X.AC.b * .5 : 11.5), 2.2, sg * tip * .2], X.big ? 2 : 1.1, 1.5); this.d[2] = Math.max(this.d[2], .8); }
     if (what === 'tip') { this.cut[side] = Math.min(this.cut[side], .84); this.lost.push(n + 'wing tip'); o.roll += sg * .018; o.lift *= .94; o.cd += .008; o.shake += .2; this.d[side] = Math.max(this.d[side], 1); this.fly([X.wash[0] - 4, .6, sg * tip * .9], 26); }
+    if (what === 'tail') { this.aft = X.id === 'atr' ? 6.6 : X.id === 'b737' ? 9.5 : X.id === 'b747' ? 21 : 15.5; this.lost.push('the tail'); this.d[2] = 2; this.fly([-this.aft - 2, .5, 0], 20); return 'the tail'; }
     if (what === 'rudder') { this.lost.push('part of the rudder'); h.kR *= .4; o.shake += .2; this.d[2] = Math.max(this.d[2], .8); } this.fly([-6, .4, sg * tip * .5], 10); return this.lost.at(-1);
   }
   /** minutes until a part gives way, or null when nothing eats at it */
