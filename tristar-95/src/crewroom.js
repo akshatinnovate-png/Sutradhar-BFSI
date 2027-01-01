@@ -2,10 +2,10 @@
 import { RANKS } from './india/logbook.js';
 /** number, aircraft, from, to, hour, words */
 export const FLIGHTS = [
-  ['AI 131', 'tristar', 'VABB', 'VIDP', 'Delhi'], ['AI 917', 'tristar', 'VABB', 'OMDB', 'Dubai'], ['AI 306', 'b747', 'VABB', 'VIDP', 'Delhi'], ['AI 422', 'b747', 'VABB', 'WSSS', 'Singapore'], ['AI 215', 'b747', 'VABB', 'HKJK', 'Nairobi'],
+  ['AI 131', 'tristar', 'VABB', 'VIDP', 'Delhi'], ['AI 917', 'tristar', 'VABB', 'OMDB', 'Dubai'], ['GF 065', 'tristar-gf', 'VABB', 'OBBI', 'Bahrain'], ['UL 142', 'tristar-ul', 'VABB', 'VCBI', 'Colombo'], ['BG 021', 'dc10', 'VABB', 'VGHS', 'Dhaka'], ['AI 306', 'b747', 'VABB', 'VIDP', 'Delhi'], ['AI 422', 'b747', 'VABB', 'WSSS', 'Singapore'], ['AI 215', 'b747', 'VABB', 'HKJK', 'Nairobi'],
   ['IC 815', 'a300', 'VABB', 'VIDP', 'Delhi'], ['IC 273', 'a300', 'VABB', 'VECC', 'Calcutta'], ['IC 171', 'a300', 'VABB', 'VOMM', 'Madras'], ['IC 163', 'a320', 'VABB', 'VOGO', 'Goa'], ['IC 105', 'a320', 'VABB', 'VOBG', 'Bangalore'], ['CD 9421', 'atr', 'VABB', 'VOGO', 'Goa'], ['IC 9737', 'b737', 'VABB', 'VIDP', 'Delhi, cargo']
 ];
-const NAME = { tristar: 'TriStar', b747: 'Boeing 747', a300: 'Airbus A300', a320: 'Airbus A320', b737: 'Boeing 737 freighter', atr: 'ATR 42', dc10: 'DC-10' }, esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), log = () => { try { return JSON.parse(localStorage.getItem('g5log') || '{}'); } catch { return {}; } };
+const NAME = { 'tristar-gf': 'Gulf Air TriStar', 'tristar-ul': 'Air Lanka TriStar', tristar: 'TriStar', b747: 'Boeing 747', a300: 'Airbus A300', a320: 'Airbus A320', b737: 'Boeing 737 freighter', atr: 'ATR 42', dc10: 'DC-10' }, esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), log = () => { try { return JSON.parse(localStorage.getItem('g5log') || '{}'); } catch { return {}; } };
 /** leaves this half of the game for the other one; the page opens again with the flight ready */
 export function hand(o) { try { sessionStorage.setItem('g5go', JSON.stringify(o)); } catch { } history.replaceState(null, '', location.pathname + location.search); location.reload(); }
 export function handed() { try { const s = sessionStorage.getItem('g5go'); sessionStorage.removeItem('g5go'); return s ? JSON.parse(s) : null; } catch { return null; } }

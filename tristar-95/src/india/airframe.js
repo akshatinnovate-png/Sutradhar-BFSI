@@ -13,6 +13,7 @@ export class Airframe {
     const a = this.air = new Airliner(H.kind, H.liv, { fine: q > .6, small: q <= .6, split: true }); this.g = new T.Group(); this.b = new T.Group(); this.b.position.set(...OFF); this.b.add(a.g); this.g.add(this.b); this.skin = a.g.children[0]; const mk = kitMat().std, M = B => { const m = new T.Mesh(B.geo(), mk); m.castShadow = m.receiveShadow = true; return m; }, X = a.C.X; this.M = M;
     this.glass = M(X.glass); a.g.add(this.glass); this.fan = a.fan; this.spin = 0; this.fit = { shell: new T.Group(), chocks: new T.Group() }; this.b.add(this.fit.shell, this.fit.chocks);
     const ly = K.y0 - K.Hb * .52, M0 = K.mains || [], zl = H.legz || 4.46, leg = [['n', K.sm - K.sg, K.y0 - 2.2, 0, 0], ['l', X.l2 ? K.sm - M0[0][0] : 0, ly, -zl, 1], ['r', X.l2 ? K.sm - M0[0][0] : 0, ly, zl, 2]]; if (X.l2) for (const [k, q] of [['l2', 1], ['r2', 2]]) leg.push([k, K.sm - M0[1][0], ly, 0, q]);
+    if (X.c2) leg.push(['c2', K.sm - K.centre[0], ly, 0, 1]);
     this.legs = leg.map(([k, x, y, z, c]) => { const g = new T.Group(), m = M(X[k]); g.position.set(x, y, z); m.position.set(-x, -y, -z); g.add(m); this.b.add(g); return { k, g, y, c, sg: k === 'l' ? -1 : k === 'r' ? 1 : 0, fwd: k.length > 1 }; });
     this.surfaces(); this.rudder(); this.lights(); this.door(); this.stairs(); this.chocks(); this.detail();
   }

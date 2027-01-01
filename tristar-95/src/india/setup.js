@@ -13,7 +13,7 @@ export class Setup {
   }
   mine(g) { return JSON.parse(JSON.stringify(this.pad.map(g) || this.pad.base(g))); }
   /** 0 light .. 1 heavy; the TriStar stays as it is */
-  get heavy() { return X.id === 'tristar' ? 0 : this.v.heavy ?? { atr: .08, b737: .22, a320: .12, a300: .38, b747: .5 }[X.id] ?? .3; }
+  get heavy() { return X.id === 'tristar' ? 0 : this.v.heavy ?? { atr: .08, b737: .22, a320: .12, a300: .38, dc10: .40, b747: .5 }[X.id] ?? .3; }
   save() { try { localStorage.setItem('g5set', JSON.stringify(this.v)); } catch { } this.apply(); }
   apply() { this.G.lv = this.v.lv; this.snd.fear = this.v.fear; $('iFp').hidden = !this.v.fps; for (const x of document.querySelectorAll('[data-dif]')) { x.value = this.v.lv; x.onchange ||= () => this.level(+x.value); } }
   level(n) { this.v.lv = n; this.save(); }

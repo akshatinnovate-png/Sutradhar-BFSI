@@ -2,7 +2,7 @@
 import { X } from './craft.js'; import { mishaps } from './mishaps.js'; import { Rescue } from './rescue.js'; import { Wounds } from './wounds.js';
 import { clamp, distance, bearing, destination, wrap180, wrap360, noise2, FT, KT, D2R } from '../geo.js'; import { qrot } from '../fdm.js';
 const num = v => v == null ? 1 : +v, pick = L => L[Math.random() * L.length | 0], hd = v => String(Math.round(wrap360(v)) % 360 || 360).padStart(3, '0');
-const NEED = { atr: 1250, b737: 1800, a320: 1900, a300: 2150, tristar: 2300, b747: 2600 };
+const NEED = { dc10: 2300, atr: 1250, b737: 1800, a320: 1900, a300: 2150, tristar: 2300, b747: 2600 };
 /** the cabin hears it twice: in English, then in Hindi */
 const PA = {
   back: { who: 'c', chime: 'pa', en: ['This is the captain. We have a technical problem, and we are going to land at {to}.', 'The aircraft is under control. Please stay seated and listen to the cabin crew.'], hi: ['मैं कैप्टन बोल रहा हूँ। विमान में एक तकनीकी ख़राबी है, इसलिए हम {toh} में उतर रहे हैं।', 'विमान हमारे नियंत्रण में है। कृपया बैठे रहें और केबिन क्रू की बात सुनें।'] },

@@ -7,6 +7,7 @@ export const DECKS = {
   a320: { red: 'crc', amb: 'sc', over: 'crc', stall: ['cricket'], ap: 'charge', cfg: 'crc', gear: 'crc', cab: 'crc', alt: 'tone' },
   b737: { red: 'pulse', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'wail', cfg: 'pulse', gear: 'horn', cab: 'pulse', alt: 'chord' },
   b747: { red: 'siren', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'siren', cfg: 'pulse', gear: 'horn', cab: 'pulse', alt: 'chord' },
+  dc10: { red: 'pulse', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'wail', cfg: 'horn', gear: 'horn', cab: 'pulse', alt: 'chord' },
   tristar: { red: 'pulse', amb: 'beep', over: 'clack', stall: ['shaker'], ap: 'warble', cfg: 'pulse', gear: 'horn', cab: 'pulse', alt: 'chord' }
 };
 /** spoken alerts, most urgent first: what is said, how often, what the panel writes */
