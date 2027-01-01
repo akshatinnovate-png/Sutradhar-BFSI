@@ -171,7 +171,9 @@ export class Fit {
     if (k === 'adf') { r.adf = step(r.adf, 1, 190, 1750); this.ped = 1; if (r.adf % 5 === 0) snd.hit(700, .15, .12, 'bandpass'); return; }
     if (k === 'sq') { r.sq = (r.sq + d + 8000) % 8000; const s = String(r.sq).replace(/[89]/g, '0'); r.sq = +s; this.ped = 1; if (r.sq === 7700) note('7700. Every radar in range is now looking at you.'); return; }
     if (k === 'trpitch') { f.stab = cl(f.stab + d * .4, -9, 9); return note(`Pitch trim ${d > 0 ? 'up' : 'down'}. The ] and [ keys do the same.`); }
-    if (k === 'trroll' || k === 'tryaw') return note(`${k === 'trroll' ? 'Roll' : 'Rudder'} trim is centred.`);
+    if (k === 'tryaw') { const c2 = f.ctl; c2.ty = cl(Math.round(((c2.ty || 0) + d * .02) * 100) / 100, -.3, .3); snd.click(); return note(c2.ty ? `Rudder trim ${Math.round(Math.abs(c2.ty) * 50)} units ${c2.ty > 0 ? 'right' : 'left'}.` : 'Rudder trim centred.'); }
+    if (k === 'trcut') return note('The trim motor stays connected. You would cut it out only if the trim ran away.');
+    if (k === 'trroll') return note('Roll trim is centred.');
     if (k === 'gust') { if (f.gs > 1) return note('Not while moving.'); G.gust = f.ctl.lock = G.gust ? 0 : 1; snd.clunk(); return note(G.gust ? 'Gust lock on. The controls are held.' : 'Gust lock off. Controls are free.'); }
     if (k === 'cb') return note('All breakers in. Two spare ones wear white collars.');
     if (k === 'ext') return note('Gauge in the green. Pin and seal in place.');
