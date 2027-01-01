@@ -15,7 +15,7 @@ const size = () => { const w = innerWidth, h = innerHeight; { const on = film.le
 const sun = new T.DirectionalLight('#fff', 4); sun.castShadow = true; { const c = sun.shadow.camera, b = 82; Object.assign(c, { left: -b, right: b, top: b, bottom: -b, near: 1, far: 460 }); sun.shadow.mapSize.setScalar(small ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .045; } sc.add(sun, sun.target);
 const S = { flap: 0, slat: 0, spoil: 0, ail: 0, elev: 0, rud: 0, stab: 0, gear: 1, comp: [.2, .33, .33], steer: 0, wheel: 0, n1: [0, 0, 0], revp: 0, lift: .1, pitch: 0, onGround: 1, ll: 0, pins: 1 };
 let LS, ac, ST, J, AP, K, ops, E, P, lib = null, mask = null, hour = 'afternoon', radio, ctl, desk, WK, watch = null, role = 'passenger', set = false, worn = false, life = 0, ck = null, fl = null, afx = null, from = 'gate', later = 0, al = null, life2 = null, jr = null, em = null, duty2 = null, len = 1, trip = null, auto2 = 0, steps = null, bay0 = '5'; const feel = new Feel(), people = [], camL = new T.PerspectiveCamera(66, 1, .06, 20000), deckMen = {};
-const step = (t, v) => { $('msg').textContent = t; $('bar').style.width = v + '%'; return nap(); };
+const step = (t, v) => { $('msg').textContent = t; $('bar').style.transform = `scaleX(${(v) / 100})`; return nap(); };
 
 // ---------------------------------------------------------------- where feet can go
 /** cabin floor plan read off the finished geometry: anything between shin and chest is an obstacle */

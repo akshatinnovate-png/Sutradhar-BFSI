@@ -27,7 +27,7 @@ Engine {n} surges|Loud bangs from engine {n}.|2|a|surge:.7 flame egt|chime|fly,i
 Engine {n} surges and will not recover|Engine {n} keeps banging, temperature is rising.|2|a|surge:1 flame egt|chime|fly,idle,cut,${PL}
 Engine {n} surges at take-off power|Bangs and flames, engine {n}.|3|t|surge:1 flame egt|chime|up,fly,idle,wait,cut,${PL}
 Engine {n} loses a fan blade|A bang, then heavy shaking. Engine {n}.|3|a|dead shake:.8 cd:.004|horn|${EX}|j
-Engine {n} bursts|Engine {n} has burst. Metal went through the wing.|3|a|dead fire:2 smokeE leak:3 shake:.5 hydG|bell|${EF}|j
+Engine {n} bursts|Engine {n} has burst!|3|a|dead frag shake:.5 smokeE|bell|${EF}|j
 Engine {n} falls off|Engine {n} is gone from the wing.|3|c|gone cd:.008 leak:4 hydG roll:-.006|horn|up,fly,shutleak,mayday,divert,cabin,gravity,land,evac|j
 Engine {n} oil leak|Oil quantity of engine {n} is dropping fast.|1|a|oil|chime|idle,cut,${PL}
 Engine {n} low oil pressure|Low oil pressure, engine {n}.|2|a|oil|chime|idle,cut,${PL}
@@ -180,7 +180,7 @@ Elevator jams|The yoke will not move fore and aft.|3|a|kE:.3|none|fly,split,mayd
 Elevator partly lost|Part of the elevator is gone.|3|a|kE:.45 shake:.5|none|fly,spd:220,mayday,divert,cabin,land
 Elevator heavy|The yoke is very heavy.|2|a|kE:.55 slow:.6|chime|hydcyc,pan
 Elevator loose|The yoke moves, the nose answers late.|2|a|slow:.4|none|fly,spd:220,pan,divert,land
-Rudder hard over|The rudder has gone to the stop!|3|a|bR:.4 kR:.5|none|grab,hydcyc,fly,mayday,divert,land
+Rudder hard over|The rudder has gone to the stop!|3|a|hard|none|grab,note:Keep her fast. Above 210 knots the wings are stronger than the rudder,hydcyc,fly,mayday,divert,spdup,land
 Rudder jams|The pedals are stuck.|2|a|kR:0|none|fly,split,pan,longrw,land
 Rudder lost|The rudder has broken away.|3|a|kR:0 shake:.4|none|fly,spd:220,mayday,divert,land
 Rudder trim runs away|The aircraft wants to turn by itself.|1|a|yaw:.006|none|trimoff,fly
@@ -441,5 +441,6 @@ export function mishaps(X) {
   for (const r of cut(LEG)) for (const [l, w] of [[0, 'nose'], [1, 'left main'], [2, 'right main']]) add(r, 'Wheels and brakes', { l, s: l === 1 ? -1 : l === 2 ? 1 : 0 }, t => t.replaceAll('{l}', w).replaceAll('{L}', up1(w)));
   for (const r of cut(PLACE)) for (const [o, , k, kind] of PLACES) if (suits(k, X)) add(r, 'Fire and smoke', { place: kind }, t => t.replaceAll('{o}', o));
   let cat = ''; for (const r of PLAIN.trim().split('\n')) if (r[0] === '#') cat = r.slice(2); else add(r.split('|'), cat);
+  if (X.id === 'b747') for (const m of L) if (m.name === 'Rudder hard over') { m.name = 'Lower rudder hard over'; m.what = 'The lower rudder has gone to the stop! The upper one still works.'; }
   return L;
 }

@@ -20,7 +20,7 @@ export class Harm {
 }
 /** what the hull does when it meets the ground with no wheel in between: it slides, if it is let down gently and level */
 export function slide(self, t, h, w, F, Mb, m, b, qrot, qinv, cross) {
-  const hard = self.vs < -4.6 || Math.abs(self.bank) > (t[3] === 'wing tip' ? 24 : 17) || self.pitch < -13 || h < -1.6 || self.gs > 125; if (hard) return false;
+  const hard = self.vs < (self.touchVs < -4.6 && self.touchVs > -9 ? -9 : -4.6) || Math.abs(self.bank) > (t[3] === 'wing tip' ? 24 : 17) || self.pitch < -13 || h < -1.6 || self.gs > 125; if (hard) return false;
   const r = [t[0], t[1], t[2]], g = 9.80665, vr = qrot(self.q, cross(self.w, r)), v = [0, 1, 2].map(k => self.vel[k] + vr[k]), vu = v[0] * b.u[0] + v[1] * b.u[1] + v[2] * b.u[2], hv = v.map((x, k) => x - vu * b.u[k]), s = Math.hypot(...hv), N = clamp(m * g * (-h * 3.2 - vu * .55), 0, m * g * 2.2), mu = t[3] === 'wing tip' ? .22 : .34;
   const f = b.u.map((u, k) => u * N - hv[k] / Math.max(1, s) * N * mu), T = cross(r, qrot(qinv(self.q), f)); for (let k = 0; k < 3; k++) { F[k] += f[k]; Mb[k] += T[k]; self.w[k] *= .9985; } self.slid = (self.slid || 0) + 1; self.sliding = self.t; if (s > 4 && self.slid % 6 === 0) self.events.push(['scrape', t[3], r]); return true;
 }
