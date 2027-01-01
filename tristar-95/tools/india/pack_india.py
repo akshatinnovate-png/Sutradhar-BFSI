@@ -100,7 +100,7 @@ def dct_dec(d,E,n,q):
     m=n//8; v=np.frombuffer(d,np.uint8).astype(np.int64).copy(); big=np.nonzero(v==255)[0]; v[big]=E[:len(big)]; r=np.where(v&1,-(v+1)//2,v//2).reshape(64,m,m); dc=r[0].copy(); dc[1:,0]=np.cumsum(dc[:,0])[1:]; dc=np.cumsum(dc,1); r[0]=dc; K=np.zeros((m,m,64)); 
     for k in range(64): z=ZZ[k]; K[:,:,z]=r[k]*(q*(1+.1*(z//8+z%8)) if k else q*.5)
     K=K.reshape(m,m,8,8); return np.einsum('yv,abvu,xu->aybx',COS,K,COS).reshape(n,n),len(big)
-R6=(43,22,51,32)  # z6 cells the page carries: x0,y0,x1,y1
+R6=(38,22,52,33)  # z6 cells the page carries: x0,y0,x1,y1. India, and west to Nairobi, east to Singapore
 def wide():
     o=(R6[0]*4,R6[1]*4); W=(R6[2]-R6[0])*1024; H=(R6[3]-R6[1])*1024; N=np.zeros((H,W),np.uint8); C=np.zeros((3,H,W),np.uint8); n=0
     for x in range(R6[0],R6[2]):
