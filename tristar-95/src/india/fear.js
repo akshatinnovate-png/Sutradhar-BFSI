@@ -1,0 +1,75 @@
+// Frightened people, made from nothing: a throat (a row of harmonics that wander and crack), a mouth (five resonances that move from sound to sound), breath, and the cabin round them.
+// Most people in a falling aeroplane are silent. A few scream when the floor drops, somebody sobs, somebody prays without stopping, a baby does not understand. That is what is played here.
+const TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = t => t * t * (3 - 2 * t);
+/** mouth shapes of a grown man: centre of each resonance, Hz */
+const V = { a: [760, 1220, 2550, 3500, 4400], A: [900, 1400, 2700, 3600, 4500], e: [500, 1800, 2500, 3500, 4300], i: [300, 2200, 2950, 3600, 4400], o: [480, 860, 2450, 3400, 4300], u: [330, 760, 2250, 3300, 4200], m: [250, 1050, 2150, 3100, 4000], '@': [540, 1400, 2450, 3450, 4300] }, BW = [95, 120, 170, 250, 320], LV = { m: .22, i: .7, u: .55 };
+export const SR = 22050;
+/** one voice. P: list of [seconds, pitch Hz, loudness 0..1, mouth, strain 0..1, breath 0..1], glided through; sz: length of the throat against a man's (woman .85, child .7, baby .55) */
+export function voice(P, { sz = 1, r = Math.random, tremor = .012, rate = 5.6, edge = 0 } = {}) {
+  const N = Math.ceil(P[P.length - 1][0] * SR), o = new Float32Array(N), H = 64, K = 70, am = new Float32Array(K + 1), at = new Float32Array(K + 1), F = new Float32Array(5); let ph = r() * 9, seg = 0, j1 = 0, j2 = 0, rg = 0, jt = 0, crack = 1, vib = r() * 9; const gk = new Float32Array(K + 1).fill(1); for (let k = 2; k <= K; k++) gk[k] = .75 + r() * .5;
+  const nz = [0, 1, 2, 3].map(() => [0, 0]); let sub = 0, subT = 0, rf = 60 + r() * 50, rp = 0, hp = 0;
+  for (let b = 0; b < N; b += H) {
+    const t = b / SR; while (seg < P.length - 2 && P[seg + 1][0] < t) seg++; const A = P[seg], B = P[seg + 1], u = sm(cl((t - A[0]) / Math.max(1e-4, B[0] - A[0]))), st = mix(A[4], B[4], u), lo = mix(A[2], B[2], u), br = mix(A[5], B[5], u), va = V[A[3]], vb = V[B[3]];
+    j1 += (r() - .5 - j1 * .12) * .5; j2 += (r() - .5 - j2 * .03) * .22; jt = j1 * .006 + j2 * .010; vib += rate * (1 + j2 * .15) * TAU * H / SR; if (st > .5 && r() < .004) crack = r() < .5 ? 1.22 + r() * .25 : .78; crack += (1 - crack) * .06;
+    const f0 = Math.max(50, mix(A[1], B[1], u) * (1 + jt * (1 + st * 2.2) + Math.sin(vib) * tremor) * crack), op = 1 + .16 * st; for (let i = 0; i < 5; i++) F[i] = mix(va[i], vb[i], u) / sz * (i ? 1 : op); if (F[0] < f0) F[0] = f0 * 1.02; /* a singer's trick that fear knows too: the jaw opens until the first resonance sits on the pitch */
+    const lv = mix(LV[A[3]] ?? 1, LV[B[3]] ?? 1, u) * lo, tilt = mix(1.75, .62, cl(st + edge)); subT += ((st > .55 ? cl(j2 * .9 + .25 * st) * st * .5 : 0) - subT) * .05;
+    for (let k = 1; k <= K; k++) { const f = f0 * k; if (f > SR * .46) { at[k] = 0; continue; } let g = 0; for (let i = 0; i < 5; i++) { const w = BW[i] * (1 + .5 * st) * (1 + f0 / 2600), d = (f - F[i]) / w; g += (i === 0 ? 1 : i === 1 ? .72 : i === 2 ? .48 : .30) / Math.sqrt(1 + d * d); } at[k] = lv * Math.pow(k, -tilt) * g * gk[k] * (k === 1 ? 1.1 : 1); }
+    rf += (r() - .5) * 5; rf = cl(rf, 42, 120); const w0 = TAU * f0 / SR, rw = TAU * rf / SR, rd = st > .35 ? (st - .35) * .95 : 0;
+    const nc = [0, 1, 2, 3].map(i => { const q = Math.exp(-Math.PI * BW[i] * 2.4 / SR); return [2 * q * Math.cos(TAU * Math.min(F[i], 9000) / SR), -q * q, (1 - q) * (i ? .8 : .5)]; }), E = Math.min(H, N - b), am0 = am.slice();
+    for (let n = 0; n < E; n++) {
+      const q = n / H; ph += w0; rp += rw; sub += w0 * .5; let y = 0; for (let k = 1; k <= K; k++) { const a = am0[k] + (at[k] - am0[k]) * q; if (a > 2e-4) y += a * Math.sin(ph * k); } if (subT > .01) y += subT * lv * (Math.sin(sub * 3) * .5 + Math.sin(sub * 5) * .35 + Math.sin(sub * 7) * .22);
+      rg += ((r() - .5) * 2 - rg) * .08; y *= 1 - rd * (.5 + .5 * Math.sin(rp + rg * 3)); let z = 0; const x = (r() * 2 - 1) * (br * .55 + st * .07) * (br > .6 ? 1 : .7 + .3 * Math.sin(ph)); for (let i = 0; i < 4; i++) { const s = nz[i], c = nc[i], v = x * c[2] * 6 + c[0] * s[0] + c[1] * s[1]; s[1] = s[0]; s[0] = v; z += v; } y += z * (lo * .6 + br * .25);
+      const d = 1 + st * 1.6; y = Math.tanh(y * d) / Math.tanh(d) * .9; hp += (y - hp) * .03; o[b + n] = y - hp;
+    }
+    am.set(at);
+  }
+  const fi = Math.min(300, N >> 3); for (let i = 0; i < fi; i++) { o[i] *= i / fi; o[N - 1 - i] *= i / fi; } return o;
+}
+/** breath sucked in (k = 1) or let out */
+const puff = (d, k, sz, r, lo = 1) => voice([[0, 90, 0, k ? '@' : 'a', 0, 0], [d * (k ? .75 : .2), 90, 0, k ? 'A' : 'a', 0, .9 * lo], [d, 90, 0, k ? 'A' : '@', 0, 0]], { sz, r });
+const join = L => { let n = 0; for (const [t, b] of L) n = Math.max(n, (t * SR | 0) + b.length); const o = new Float32Array(n); for (const [t, b, g = 1] of L) { const s = t * SR | 0; for (let i = 0; i < b.length; i++) o[s + i] += b[i] * g; } return o; };
+export const MAKE = {
+  /** the floor drops: short, high, torn */
+  shriek(r) { const f = 760 + r() * 420, d = .55 + r() * .75, sz = .84 + r() * .05; return voice([[0, f * .62, 0, 'a', .3, .3], [.07, f * .9, .8, 'A', .6, .1], [d * .3, f * 1.18, 1, 'A', .95, .1], [d * .72, f * (1.0 + r() * .12), .95, 'A', .9, .1], [d, f * .55, 0, 'a', .3, .3]], { sz, r, tremor: .02, rate: 7 }); },
+  /** the long one, that goes on until the breath is gone, then once more */
+  scream(r) { const f = 680 + r() * 330, d = 1.3 + r() * .7, sz = .84 + r() * .05, one = (q, k) => voice([[0, q * .6, 0, '@', .2, .4], [.1, q, .8, 'A', .7, .1], [d * .2, q * 1.22, 1, 'A', 1, .1], [d * .6 * k, q * 1.12, .9, 'A', .9, .15], [d * .85 * k, q * .85, .55, 'a', .6, .3], [d * k, q * .6, 0, '@', .2, .4]], { sz, r, tremor: .018, rate: 6.4 }); return join([[0, one(f, 1)], [d + .08, puff(.28, 1, sz, r, .8)], [d + .4, one(f * .93, .7), .8]]); },
+  /** men: one syllable, pushed out */
+  shout(r) { const f = 230 + r() * 130, d = .35 + r() * .5, sz = .98 + r() * .06, v = r() < .5 ? 'o' : 'A'; return voice([[0, f * .7, 0, v, .2, .3], [.05, f, .9, v, .6, .1], [d * .4, f * 1.25, 1, v, .75, .1], [d * .75, f, .7, v, .5, .15], [d, f * .62, 0, v === 'o' ? 'u' : '@', .1, .3]], { sz, r, tremor: .012 }); },
+  /** several lungs at once: the sound a full cabin makes before anybody screams */
+  gasp(r) { const L = []; for (let i = 0; i < 16; i++) { const sz = r() < .5 ? 1 : .86, t = r() ** 2 * .32; L.push([t, puff(.22 + r() * .25, 1, sz, r, .7 + r() * .5), .5]); if (r() < .28) { const f = sz < .9 ? 330 + r() * 180 : 150 + r() * 80; L.push([t + .18 + r() * .2, voice([[0, f, 0, 'o', .1, .3], [.06, f * 1.15, .6, 'o', .25, .2], [.3, f * .8, 0, 'u', .1, .3]], { sz, r }), .5]); } } return join(L); },
+  /** crying: the breath comes in steps, the voice falls and shakes */
+  sob(r) { const w = r() < .75, sz = w ? .85 : 1, f = w ? 330 + r() * 130 : 170 + r() * 50, L = []; let t = 0; for (let k = 0; k < 2 + (r() * 2 | 0); k++) { for (let i = 0; i < 3; i++) { L.push([t, puff(.13, 1, sz, r, .7), .8]); t += .16 + r() * .05; } const n = 3 + (r() * 3 | 0), P = [[0, f, 0, '@', .1, .5]]; let q = .03; for (let i = 0; i < n; i++) { const a = (1 - i / n * .5) * (.55 + r() * .3); P.push([q + .07, f * (1.28 - i * .09) * (1 + r() * .06), a, r() < .5 ? 'u' : '@', .3, .25], [q + .17, f * (1.1 - i * .09), a * .12, '@', .1, .6]); q += .2 + r() * .06; } P.push([q + .1, f * .7, 0, '@', 0, .5]); const b = voice(P, { sz, r, tremor: .035, rate: 8.5 }); L.push([t, b]); t += b.length / SR + .15 + r() * .3; } return join(L); },
+  /** words under the breath, the same few again and again. No language: a murmur with the rhythm of a prayer */
+  pray(r) { const w = r() < .5, sz = w ? .86 : 1, f = w ? 195 + r() * 40 : 105 + r() * 30, P = [[0, f, 0, 'm', 0, .1]]; const S = Array.from({ length: 5 + (r() * 4 | 0) }, () => ['aeoui@a@'[r() * 8 | 0], .12 + r() * .13, r() < .35]); let t = .05; for (let l = 0; l < 3; l++) { S.forEach(([v, d, nas], i) => { const h = f * (1.14 - .22 * i / S.length + (i % 2 ? -.03 : .04)); P.push([t, h, .12, nas ? 'm' : '@', 0, .2], [t + .035, h * 1.02, .62, v, .05, .12], [t + d, h * .98, .5, v, .03, .12]); if (nas) P.push([t + d + .03, h * .97, .4, 'm', 0, .05]); t += d + .05; }); P.push([t, f * .85, 0, 'm', 0, .1]); t += .22 + r() * .2; P.push([t - .02, f, 0, '@', 0, .3]); } return voice(P, { sz, r, tremor: .006, rate: 4.6 }); },
+  /** a baby: the same bow of sound, over and over, with a hitch for air */
+  baby(r) { const L = [], f = 430 + r() * 70, sz = .56; let t = 0; for (let i = 0; i < 4; i++) { const d = .75 + r() * .6, s = .45 + r() * .4; L.push([t, voice([[0, f * .8, 0, '@', .2, .2], [.08, f * 1.05, .8, 'a', s, .05], [d * .4, f * 1.22, 1, 'A', s + .1, .05], [d * .8, f * 1.05, .75, 'a', s, .1], [d, f * .78, 0, '@', .2, .3]], { sz, r, tremor: .014, rate: 6 })]); t += d + .04; L.push([t, puff(.2, 1, sz, r, .7), .7]); t += .24 + r() * .12; } return join(L); },
+  /** after she has stopped, or in smoke */
+  cough(r) { const sz = r() < .5 ? 1 : .86, L = []; let t = 0; for (let i = 0; i < 2 + (r() * 3 | 0); i++) { const f = (sz < .9 ? 260 : 140) * (1 + r() * .2); L.push([t, puff(.16, 0, sz, r, 1.1), 1], [t + .015, voice([[0, f * 1.3, 0, '@', .4, .8], [.02, f * 1.2, .8, '@', .5, .8], [.13, f * .8, 0, '@', .2, .5]], { sz, r }), .7]); t += .24 + r() * .1; } return join(L); },
+  /** low, hurt, tired. Somebody will come */
+  moan(r) { const w = r() < .5, f = w ? 230 + r() * 50 : 115 + r() * 30, d = .8 + r() * .7; return voice([[0, f * .95, 0, 'm', 0, .2], [.15, f * 1.08, .5, '@', .1, .2], [d * .6, f, .4, 'o', .08, .25], [d, f * .78, 0, 'm', 0, .4]], { sz: w ? .86 : 1, r, tremor: .012 }); }
+};
+/** how many different ones of each are kept */
+const SET = { gasp: 2, shriek: 6, scream: 4, shout: 5, sob: 4, pray: 4, baby: 1, cough: 3, moan: 3 };
+export class Fear {
+  constructor(snd) { this.snd = snd; this.B = {}; this.q = []; for (const k in SET) for (let i = 0; i < SET[k]; i++) this.q.push([k, i]); this.q.sort((a, b) => a[1] - b[1]); this.live = []; this.last = {}; this.t = 0; }
+  /** one voice at a time is made ready, in the quiet before anything happens */
+  ready(n = 1) { const c = this.snd.c; if (!c) return; while (n-- > 0 && this.q.length) { const [k] = this.q.shift(), d = MAKE[k](Math.random); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); const b = c.createBuffer(1, d.length, SR), D = b.getChannelData(0), g = .9 / (m || 1); for (let i = 0; i < d.length; i++) D[i] = d[i] * g; (this.B[k] ||= []).push(b); } }
+  put(k, d) { const c = this.snd.c, b = c.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); (this.B[k] ||= []).push(b); }
+  /** the whole choir, in the background */
+  warm() { if (this.wk !== undefined || !this.snd.c) return; this.wk = null; try { const w = this.wk = new Worker(new URL('./fearwork.js', import.meta.url), { type: 'module' }); w.onmessage = e => { this.put(...e.data); const n = this.q.shift(); n ? w.postMessage(n[0]) : w.terminate(); }; w.onerror = () => { this.wk = null; }; const n = this.q.shift(); if (n) w.postMessage(n[0]); } catch { this.wk = null; } }
+  room() { const c = this.snd.c; if (this.in) return this.in; const g = this.in = c.createGain(), v = c.createConvolver(), w = c.createGain(), n = c.sampleRate * .34 | 0, b = c.createBuffer(2, n, c.sampleRate); for (let h = 0; h < 2; h++) { const D = b.getChannelData(h); let l = 0; for (let i = 0; i < n; i++) { l += ((Math.random() * 2 - 1) - l) * .45; D[i] = l * Math.exp(-i / n * 6.5) * (i < 90 ? 0 : 1); } for (const [ms, a] of [[6, .5], [11, .38], [17, .3], [26, .2]]) D[(ms + h * 1.7) * c.sampleRate / 1000 | 0] += a; } v.buffer = b; w.gain.value = .5; g.connect(this.snd.ear); g.connect(v); v.connect(w).connect(this.snd.ear); return g; }
+  /** k: which; g: how loud at one metre; d: metres away; pan -1..1; wall: heard through the flight deck door */
+  play(k, g, d = 4, pan = 0, wall = false) {
+    const c = this.snd.c, v = this.snd.fear ?? 1; if (!c || !this.snd.on || v <= 0) return null; if (!this.B[k]?.length) { const i = this.q.findIndex(x => x[0] === k); if (i < 0) return null; this.q.unshift(this.q.splice(i, 1)[0]); this.ready(); } if (this.live.length > 13) return null;
+    const L = this.B[k]; let i = Math.random() * L.length | 0; if (i === this.last[k]) i = (i + 1) % L.length; this.last[k] = i; const s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(), p = c.createStereoPanner?.(); s.buffer = L[i]; s.playbackRate.value = .93 + Math.random() * .14; f.type = 'lowpass'; f.frequency.value = wall ? 620 : Math.max(1700, 9500 * Math.exp(-d / 11)); a.gain.value = g * v * (wall ? .22 : 1) / (1 + d / 3.2); s.connect(f).connect(a); if (p) { p.pan.value = Math.min(.9, Math.max(-.9, pan)); a.connect(p).connect(this.room()); } else a.connect(this.room()); s.start(); const q = { a, k }; this.live.push(q); s.onended = () => { this.live.splice(this.live.indexOf(q), 1); a.disconnect(); }; return q;
+  }
+  /** everybody falls silent within a second */
+  hush() { const t = this.snd.c?.currentTime; for (const q of this.live) q.a.gain.setTargetAtTime(0, t, .25); }
+  /** p: how frightened (cabinlife.js, 0..3); jolt: she has just dropped; seats: [{ d, pan, k }] near enough to be heard; after: seconds since she stopped, or -1; smoke 0..1; wall */
+  tick(dt, { p, jolt, seats, after, smoke, wall }) {
+    const c = this.snd.c, W = this.w ||= {}; if (!c || !seats.length) return; const R = Math.random, who = T => { const L = T ? seats.filter(s => T.includes(s.k)) : seats, s = L.length ? L[R() * L.length | 0] : seats[R() * seats.length | 0]; return [s.d, s.pan, wall]; }, due = (k, lo, hi) => { W[k] = (W[k] ?? lo * R()) - dt; if (W[k] > 0) return false; W[k] = lo + R() * (hi - lo); return true; };
+    if (jolt > .5 && (this.gt = (this.gt || 0) - dt) < 0) { this.gt = 2.2; if (p < 2.2) this.play('gasp', .5, 2.5, 0, wall); const n = jolt > 1.1 ? 2 + (R() * 3 | 0) : R() < .6 ? 1 : 0; for (let i = 0; i < n; i++) setTimeout(() => this.play(R() < .72 ? 'shriek' : 'shout', .42, ...who(R() < .72 ? 'wc' : 'm')), 180 + R() * 700); } else this.gt = Math.max(-1, (this.gt || 0) - dt);
+    if (after >= 0) { if (after < 2.5) return; const k = Math.exp(-(after - 2.5) / 45); if (due('co', 2.5, 7) && (smoke > .1 || R() < .4)) this.play('cough', .3, ...who()); if (k > .2) { if (due('so', 3.5, 8)) this.play('sob', .26 * (.5 + k), ...who('wcm')); if (due('mo', 4, 10)) this.play('moan', .22, ...who()); if (due('ba', 6, 13)) this.play('baby', .2, ...who('w')); } return; }
+    if (p > .7 && due('pr', p > 1.6 ? 1.6 : 3.5, p > 1.6 ? 4 : 8)) this.play('pray', .17 + .05 * p, ...who()); if (p > 1.0 && due('so', 2.6, 7.5)) this.play('sob', .2 + .05 * p, ...who('wc')); if (p > .9 && due('ba', 4.5, 11)) this.play('baby', .22, ...(this.bs ||= who('w'))); if (p > 1.35 && due('sh', 4.5 - p, 11 - 2.6 * p)) this.play('shout', .32, ...who('m')); if (p > 1.7 && due('sk', 3.1 - p * .7, 8.5 - 2 * p)) this.play('shriek', .36, ...who('wc')); if (p > 2.25 && due('sc', 3, 8)) this.play('scream', .40, ...who('w')); if (smoke > .2 && due('co', 2, 6)) this.play('cough', .28, ...who());
+  }
+}
