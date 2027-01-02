@@ -21,7 +21,7 @@ export class Deck {
   }
   /** each frame it is seen */
   frame(dt, E, q, t, c, night) {
-    turnBias(this.scene, E.r.capabilities.reversedDepthBuffer); const k = this.I.ctl; k.thr = c.thr.slice(); k.rev = c.rev; k.flap = this.o.flap[c.flap]; k.gear = c.gear; k.park = c.park; k.steer = c.yaw * .6; k.armSpoil = c.armSpoil; const w = this.w ||= {}; for (const id in SW) w[id] = !!this.sw[SW[id]]; w.flood = this.sw.STORM ? 1 : .08; if (!this.sw.BAT) w.flood = 0; this.C.update(this.I, dt, E, q, t, w); const e = .30 / E.exposure * (1 - .84 * night); for (const m of this.men || []) m.U.uIn.value.setRGB(e, e * .94, e * .84);
+    turnBias(this.scene, E.r.capabilities.reversedDepthBuffer); const k = this.I.ctl; k.thr = c.thr.slice(); k.rev = c.rev; k.flap = this.o.flap[c.flap]; k.gear = c.gear; k.park = c.park; k.steer = c.yaw * .6; k.armSpoil = c.armSpoil; const w = this.w ||= {}; for (const id in SW) w[id] = !!this.sw[SW[id]]; w.flood = this.sw.STORM ? 1 : .08; if (!this.sw.BAT) w.flood = 0; w.flood *= this.pow ?? 1; w.pk = .04 + .96 * (this.pow ?? 1); this.C.update(this.I, dt, E, q, t, w); const e = .30 / E.exposure * (1 - .84 * night); for (const m of this.men || []) m.U.uIn.value.setRGB(e, e * .94, e * .84);
   }
 }
 void wrap360; void FT;

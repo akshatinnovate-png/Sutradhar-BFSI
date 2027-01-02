@@ -9,10 +9,12 @@ export class Harm {
     /* gear: how far each leg goes (nose, left, right), whether the lever works, tyres, brakes left and right, steering */
     this.leg = [1, 1, 1]; this.gearK = 1; this.tyre = [0, 0, 0]; this.brk = [1, 1]; this.nws = 1;
     /* flaps, controls: k = how much is left, b = pushed off by, jam = held here */
-    this.flapK = 1; this.kE = this.kA = this.kR = 1; this.bE = this.bA = this.bR = 0; this.jE = this.jA = this.jR = null; this.run = 0; this.slow = 1; this.spoil = null; this.cg = 0;
+    this.flapK = 1; this.kE = this.kA = this.kR = 1; this.bE = this.bA = this.bR = 0; this.jE = this.jA = this.jR = null; this.run = 0; this.slow = 1; this.pow = 1; this.spoil = null; this.cg = 0;
     /* air: extra drag, share of lift left, rolling and yawing moments of damage */
     this.cd = 0; this.lift = 1; this.roll = 0; this.yaw = 0; this.leak = 0; this.shake = 0; this.revAir = a(0);
   }
+  /** how fast the surfaces still move: broken lines, and what drives the pumps */
+  get rate() { return this.slow * this.pow; }
   /** thrust of engine i after what happened to it */
   push(i, F, t) { if (this.gone[i]) return 0; if (this.surge[i]) { const u = (t * 1.7 + i * .37) % 1; F *= u < .12 ? -.12 : 1 - .45 * this.surge[i]; } return F - this.drag[i]; }
   /** surfaces after jams, weak hydraulics and bent hinges */

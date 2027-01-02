@@ -5,14 +5,14 @@ const R = Math.random, NAME = ['left wing', 'right wing', 'tail', 'hold'], HOLD 
 export class Wounds {
   constructor(T) { this.T = T; this.reset(); }
   reset() {
-    this.d = [0, 0, 0, 0]; /* 0 whole .. 2 gone: left wing, right wing, tail, hull */ this.rate = [0, 0, 0, 0]; this.said = [0, 0, 0, 0]; this.tank = [0, 0]; /* 0 tight, 1 leaks, 2 the leak burns */ this.spots = []; this.cut = [1, 1]; this.aft = 1e3; /* metres behind the middle where the body ends now */ this.lost = []; this.st = 0; this.g = 1; this.own = { roll: 0, yaw: 0, cd: 0, lift: 1, shake: 0, leak: 0, cg: 0 }; this.bt = 6; this.was = false; this.hits = []; this.bits = []; this.knock = 0; this.worst = [1, -1]; this.ver = (this.ver || 0) + 1; this.wroll = this.wyaw = this.wcd = this.wleak = this.wshake = 0; this.wl = 1; this.t0 = this.t1 = null;
+    this.d = [0, 0, 0, 0]; /* 0 whole .. 2 gone: left wing, right wing, tail, hull */ this.rate = [0, 0, 0, 0]; this.said = [0, 0, 0, 0]; this.tank = [0, 0]; /* 0 tight, 1 leaks, 2 the leak burns */ this.spots = []; this.cut = [1, 1]; this.aft = 1e3; /* metres behind the middle where the body ends now */ this.lost = []; this.st = 0; this.g = 1; this.own = { roll: 0, yaw: 0, cd: 0, lift: 1, shake: 0, leak: 0, cg: 0 }; this.bt = 6; this.was = false; this.hits = []; this.notes = []; this.off = {}; this.bits = []; this.knock = 0; this.worst = [1, -1]; this.ver = (this.ver || 0) + 1; this.wroll = this.wyaw = this.wcd = this.wleak = this.wshake = 0; this.wl = 1; this.t0 = this.t1 = null;
   }
   /** which part of the aircraft engine i hangs on */
   side(i) { const e = X.AC.eng?.[i]; return e ? (Math.abs(e[1]) < 1 ? 2 : e[1] < 0 ? 0 : 1) : i ? 1 : 0; }
-  get any() { return this.d.some(v => v > .05) || this.lost.length > 0 || this.tank[0] + this.tank[1] > 0; }
+  get any() { return this.d.some(v => v > .05) || this.lost.length > 0 || this.notes.length > 0 || this.tank[0] + this.tank[1] > 0; }
   /** level of play: how unforgiving metal is */
   get lv() { return this.T.G.lv ?? 1; }
-  spot(p, r, k = 1) { this.spots.push({ p, r, k }); if (this.spots.length > 6) this.spots.splice(this.spots.findIndex(s => !s.fire), 1); this.ver++; return this.spots.at(-1); }
+  spot(p, r, k = 1) { this.spots.push({ p, r, k }); if (this.spots.length > 10) this.spots.splice(Math.max(0, this.spots.findIndex(s => !s.fire && s.kind !== 4)), 1); this.ver++; return this.spots.at(-1); }
   /** part of engine i's own wing: where its fire eats */
   root(i) { const a = this.T.at(i), s = this.side(i); return s === 2 ? [a[0] + 1, a[1] + 1, 0] : [a[0] - (X.big ? 5 : 2.6), a[1] + (X.id === 'atr' ? .5 : X.big ? 2.2 : 1), a[2]]; }
   /** an engine has come apart. Where its pieces go is luck */
@@ -48,8 +48,8 @@ export class Wounds {
   tick(dt) {
     const T = this.T, f = T.f, h = T.h, c = f.ctl, d = this.d, rt = this.rate.fill(0), air = !f.onGround, AC = X.AC, easy = this.lv < 1; if (f.crash) return;
     for (let i = 0; i < X.ne; i++) { const F = T.fire[i]; if (F) { rt[this.side(i)] += F.heat / (F.n > 5 ? 900 : 420); if (!F.sp && !h.gone[i]) { F.sp = this.spot(this.root(i), 1, 0); F.sp.fire = 1; } } }
-    if (T.burn) rt[3] += T.burn.heat / 620; for (const s of [0, 1]) if (this.tank[s] === 2) { rt[s] += 1 / 300; if (!this['t' + s]) { this['t' + s] = this.spot([X.wash[0] - 3, .3, (s ? 1 : -1) * X.AC.b * .24], 1, 0); this['t' + s].fire = 1; } } const fast = Math.max(f.ias / AC.vmo, AC.mmo ? f.mach / AC.mmo : 0), slow = easy ? .55 : 1;
-    for (let k = 0; k < 4; k++) { rt[k] *= slow; if (rt[k]) { d[k] = Math.min(2, d[k] + rt[k] * dt); h.any = true; } } for (const s of this.spots) if (s.fire) { const k = Math.abs(s.p[2]) < 1 ? 2 : s.p[2] < 0 ? 0 : 1, v = d[k]; if (rt[k]) { s.r = Math.max(s.r, (X.big ? 1.6 : 1) + v * (X.big ? 3.1 : 1.8)); s.k = Math.max(s.k, v * .9); s.hot = 1; } else s.hot = Math.max(0, (s.hot || 0) - dt * .05); }
+    if (T.burn) { rt[3] += T.burn.heat / 620; const q = T.fireAt; if (q && !q.sp) { q.sp = this.spot([q.p[0], q.p[1] + (q.low ? 0 : .9), q.p[2] * 1.5], .8, .1); q.sp.fire = 1; q.sp.part = 3; } } for (const s of [0, 1]) if (this.tank[s] === 2) { rt[s] += 1 / 300; if (!this['t' + s]) { this['t' + s] = this.spot([X.wash[0] - 3, .3, (s ? 1 : -1) * X.AC.b * .24], 1, 0); this['t' + s].fire = 1; } } const fast = Math.max(f.ias / AC.vmo, AC.mmo ? f.mach / AC.mmo : 0), slow = easy ? .55 : 1;
+    for (let k = 0; k < 4; k++) { rt[k] *= slow; if (rt[k]) { d[k] = Math.min(2, d[k] + rt[k] * dt); h.any = true; } } for (const s of this.spots) if (s.fire) { const k = s.part ?? (Math.abs(s.p[2]) < 1 ? 2 : s.p[2] < 0 ? 0 : 1), v = d[k]; if (rt[k]) { s.r = Math.max(s.r, (X.big ? 1.6 : 1) + v * (X.big ? 3.1 : 1.8)); s.k = Math.max(s.k, v * .9); s.hot = 1; } else s.hot = Math.max(0, (s.hot || 0) - dt * .05); }
     const burning = rt.some(v => v > 0), wing = rt[0] + rt[1] + rt[2] > 0;
     // a fast dive can blow a fire out, or feed it
     if (wing && air && fast > .9 && (this.bt -= dt) < 0) { this.bt = 7; const r = R(); for (let i = 0; i < X.ne; i++) { const F = T.fire[i]; if (!F) continue; if (r < (F.n > 5 ? .10 : .26)) { T.fire[i] = null; T.trail[i] = .5; T.say(`The dive has blown out the fire in engine ${i + 1}!`); } else if (r > .78) { F.heat = Math.min(1.7, F.heat * 1.25); T.say('The wind is feeding it. The fire is bigger.'); } } for (const s of [0, 1]) if (this.tank[s] === 2 && r < .3) { this.tank[s] = 1; T.say('The burning fuel is out. It still leaks.'); } } else if (!wing) this.bt = 6;
@@ -72,7 +72,7 @@ export class Wounds {
   }
   /** the same in words */
   words() {
-    const a = [], T = this.T; for (let k = 0; k < 4; k++) { const v = this.d[k], m = this.left(k); if (m != null) a.push(`${cap(NAME[k])} burns, ${m > 1.4 ? `${Math.round(m)} minutes left` : 'less than a minute left'}`); else if (v > .15) a.push(`${cap(NAME[k])} ${v > 1.15 ? 'badly hurt' : v > .6 ? 'damaged' : 'scorched'}`); } for (const s of [0, 1]) if (this.tank[s]) a.push(`${s ? 'Right' : 'Left'} tank leaks${this.tank[s] > 1 ? ' and burns' : ''}`); for (const l of this.lost) a.push('Lost: ' + l); if (!T.deck.sw.GREEN && T.h.gearK === 0) a.push('Gear by hand only'); return a;
+    const a = [], T = this.T; for (let k = 0; k < 4; k++) { const v = this.d[k], m = this.left(k); if (m != null) a.push(`${cap(NAME[k])} burns, ${m > 1.4 ? `${Math.round(m)} minutes left` : 'less than a minute left'}`); else if (v > .15) a.push(`${cap(NAME[k])} ${v > 1.15 ? 'badly hurt' : v > .6 ? 'damaged' : 'scorched'}`); } for (const s of [0, 1]) if (this.tank[s]) a.push(`${s ? 'Right' : 'Left'} tank leaks${this.tank[s] > 1 ? ' and burns' : ''}`); for (const l of this.lost) a.push('Lost: ' + l); if (!T.deck.sw.GREEN && T.h.gearK === 0) a.push('Gear by hand only'); for (const t of this.notes.slice(-3)) a.push(t); return a;
   }
 }
 const cap = s => s[0].toUpperCase() + s.slice(1), art = s => /^part/.test(s) ? s : 'the ' + s;
