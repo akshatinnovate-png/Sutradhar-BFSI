@@ -5,9 +5,9 @@ import { SHARED } from '../fx/thrift.js';
 import * as T from '../../lib/three.module.min.js';
 import { CUT, DNA, cutU, eyeU, traits, SOFT, Rig, POSE, neutral, blend, Person } from '../aircraft/people.js';
 const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), FN = ['L', 'R'];
-export const POSES = ['lap', 'arms', 'read', 'sleep', 'eatA', 'eatB', 'talk', 'window', 'brace', 'reach', 'stand', 'w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'drink', 'kid', 'hold', 'namaste', 'push', 'serve', 'dBelt', 'dMask', 'dVest', 'dExit', 'dCard', 'wave', 'ring', 'fold', 'behind', 'clasp', 'hip']; const PI = Object.fromEntries(POSES.map((n, i) => [n, i]));
+export const POSES = ['lap', 'arms', 'read', 'sleep', 'eatA', 'eatB', 'talk', 'window', 'brace', 'reach', 'stand', 'w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'drink', 'kid', 'hold', 'namaste', 'push', 'serve', 'dBelt', 'dMask', 'dVest', 'dExit', 'dCard', 'wave', 'ring', 'fold', 'behind', 'clasp', 'hip', 'kneel']; const PI = Object.fromEntries(POSES.map((n, i) => [n, i]));
 /** a pose by name for a body: k = height scale of the person, seat height in metres */
-const STAND = { namaste: 1, push: 1, serve: 1, dBelt: 1, dMask: 1, dVest: 1, dExit: 1, dCard: 1, wave: 1, ring: 1, fold: 1, behind: 1, clasp: 1, hip: 1 }, ST = 36, BAKED = new Map();
+const STAND = { namaste: 1, push: 1, serve: 1, dBelt: 1, dMask: 1, dVest: 1, dExit: 1, dCard: 1, wave: 1, ring: 1, fold: 1, behind: 1, clasp: 1, hip: 1, kneel: 1 }, ST = 36, BAKED = new Map();
 /** on their feet: greeting, at the trolley, handing something over, and the five parts of the safety demonstration */
 function upright(n, t, k, rig) {
   const p = POSE.idle(t, k), S = Math.sin(t * 1.3), both = f => { for (const s of FN) p.hand[s] = f(s === 'L' ? -1 : 1), p.elb[s] = [-.4, -.8, (s === 'L' ? -1 : 1) * .7]; }; p.look = [0, 0];
@@ -15,6 +15,7 @@ function upright(n, t, k, rig) {
   if (n === 'behind') { both(g => ({ p: [-.165, .915, g * .045], f: [-.15, -.55, -g], n: [-1, 0, 0], c: .45, th: .3 })); for (const s of FN) p.elb[s] = [-.7, -.3, (s === 'L' ? -1 : 1)]; p.look = [.2 * Math.sin(t * .25 + k), .02]; }
   if (n === 'clasp') { const y = rig ? rig.J[rig.B.uarmL].y / 1.42 : 1; both(g => ({ p: [.185 + (g > 0 ? .03 : 0), .955 * y, g * .055], f: [.05, -.8, -g * .62], n: [-1, 0, -g * .15], c: .5, th: .2 })); for (const s of FN) p.elb[s] = [-.6, -.4, (s === 'L' ? -1 : 1)]; p.look = [.1 * Math.sin(t * .3 + k), -.05]; }
   if (n === 'hip') { p.hip = [0, -.004, .030]; p.side = -.035; p.hand.R = { p: [.03, 1.02, .205], f: [.75, -.55, -.25], n: [0, 0, -1], c: .35, th: .25 }; p.elb.R = [-.35, 0, 1]; p.look = [.15 * Math.sin(t * .35 + k), 0]; }
+  if (n === 'kneel') { p.hip = [-.02, -.52, 0]; p.hy = 0; p.lean = .22; p.pel = -.10; for (const s of FN) { const g = s === 'L' ? -1 : 1; p.feet[s] = [-.36, .07, g * .02, 0, -1.25]; p.knee[s] = [1, -.35, g * .12]; p.elb[s] = [-.3, -.7, g]; } both(g => ({ p: [.46 + .012 * S, .80 + .01 * S, g * .10], f: [1, -.15, -g * .25], n: [0, -.9, -g * .3], c: .35, th: .3 })); p.look = [0, -.12]; }
   if (n === 'namaste') { both(g => ({ p: [.235, 1.225, g * .017], f: [.30, 1, -g * .06], n: [0, .02, -g], c: .02, th: .05 })); p.look = [0, -.20]; p.lean += .05; for (const s of FN) p.elb[s] = [-.2, -.9, (s === 'L' ? -1 : 1) * 1.1]; }
   if (n === 'push') { p.lean = .07; both(g => ({ p: [.40, 1.02, g * .115], f: [.8, -.35, 0], n: [0, -1, 0], c: .72, th: .5 })); }
   if (n === 'serve') { p.lean = .20; p.pel = -.08; p.look = [0, -.30]; both(g => ({ p: [.52, 1.02, g * .15], f: [1, -.1, -g * .3], n: [0, .6, -g], c: .3, th: .25 })); }
