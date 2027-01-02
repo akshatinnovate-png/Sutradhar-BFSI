@@ -170,7 +170,7 @@ export class Trouble {
   plume(parts, k, p, h, L, W) { const f = this.f, g = Math.max(1, Math.hypot(...f.vel)); parts.fl.set(k, p, f.vel.map(v => -v / g), L, W, h); }
   /** a fire that holds on to the aircraft: long and flat in the wind, tall when she stands */
   flame(parts, k, p, heat, z) { const f = this.f, w = Math.min(1, f.tas / 55), d = [0, 1, 2].map(i => -f.vel[i] / Math.max(f.gs, f.tas * .9, 1) * w * 1.6 + f.b.u[i] * (1.05 - w * .95)), l = Math.hypot(...d) || 1, q = Math.sqrt(heat); parts.fl.set(k, p, d.map(v => v / l), (4.5 + 8 * w) * z * q, (1.25 + .35 * (1 - w)) * z * q, Math.min(1.15, .75 + .3 * heat)); }
-  sparks(parts, r) { const f = this.f, w = qrot(f.q, r); for (let i = 0; i < 5; i++) parts.puff([f.pos[0] + w[0], f.pos[1] + w[1] , f.pos[2] + w[2]], f.vel.map((v, k) => v * (.3 + Math.random() * .5) + f.b.u[k] * (1 + Math.random() * 4)), .1 + Math.random() * .2, .5, .35 + Math.random() * .4, [.8, .45, .1], .95, 3); parts.puff([f.pos[0] + w[0], f.pos[1] + w[1], f.pos[2] + w[2]], f.vel.map(v => v * .3), .8, 5, 2.4, [.3, .28, .25], .4); if (Math.random() < .5) this.snd.hit(700 + Math.random() * 900, .3, .5, 'bandpass'); }
+  sparks(parts, r) { if (!r) return; const f = this.f, w = qrot(f.q, r); for (let i = 0; i < 5; i++) parts.puff([f.pos[0] + w[0], f.pos[1] + w[1] , f.pos[2] + w[2]], f.vel.map((v, k) => v * (.3 + Math.random() * .5) + f.b.u[k] * (1 + Math.random() * 4)), .1 + Math.random() * .2, .5, .35 + Math.random() * .4, [.8, .45, .1], .95, 3); parts.puff([f.pos[0] + w[0], f.pos[1] + w[1], f.pos[2] + w[2]], f.vel.map(v => v * .3), .8, 5, 2.4, [.3, .28, .25], .4); if (Math.random() < .5) this.snd.hit(700 + Math.random() * 900, .3, .5, 'bandpass'); }
 }
 const G_brake = c => { c.brake = 1; c.park = false; };
 export { WHEN };
