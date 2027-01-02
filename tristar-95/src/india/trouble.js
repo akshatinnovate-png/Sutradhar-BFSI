@@ -77,7 +77,7 @@ export class Trouble {
   sw(k, v) { if (k in this.deck.sw || /^(GREEN|BLUE|AIRFRAME)/.test(k)) { this.deck.sw[k] = v; this.deck.drawOv?.(); } }
   hyd(k, v) { this.sw(k, v); } later(s, fn) { this.q.push([this.t + s, fn]); } say(t) { this.c.role() === 'pilot' ? this.c.voice.crew(t) : this.note(t); }
   pa(k) { if (X.id === 'b737') return 0; if (k === 'brace') this.braced = 1; const a = this.apt || this.c.trip()?.to; this.c.voice.a.say(PA[k], { ...this.c.voice.val(a ? { to: a } : undefined) }); return 0; }
-  at(i) { const e = X.AC.eng?.[i]; return e ? [X.wash[0] + (X.ne > 2 && e[1] === 0 ? -14 : 6), e[0], e[1]] : [1.6, .95, i ? 4.05 : -4.05]; }
+  at(i) { const e = X.AC.eng?.[i]; return e ? [X.wash[0] + (X.id === 'a300' ? 5 : 0) + (X.ne > 2 && e[1] === 0 ? -14 : Math.abs(e[1]) > 18 ? -1.3 : 6), e[0], e[1]] : [1.6, .95, i ? 4.05 : -4.05]; }
   bang(k) { this.bangs = Math.max(this.bangs, k); this.snd.jolt?.(k, this.c.view() === 'seat'); this.snd.hit(90, .7, 1.2 * k); if (k > 1) this.snd.hit(900, .25, .5, 'bandpass'); }
   flash(k) { this.lit = { t: 0, k }; } burst(l) { this.bang(1.1); this.rub = [l, .8]; } feathers() { this.fea = .5; this.snd.hit(300, .18, 1.6); }
   free(l) { const o = () => { if (this.legs[l]) { this.later(3, () => { this.h.leg[l] = 1; this.say('Three greens. It is down and locked.'); this.skipBad = 1; }); } else this.later(3, () => this.say('It does not move. We will have to land without it.')); }; return { gravity: o }; }
