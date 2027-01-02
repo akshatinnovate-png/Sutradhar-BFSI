@@ -7,6 +7,7 @@ import { smooth as tube, catmull } from '../aircraft/ckdetail.js';
 import { airIndia, airWidth } from '../aircraft/livery.js';
 import { patch } from '../world/props.js';
 import { rng } from '../geo.js';
+import { AIRWEAR } from './wear.js';
 export { loft, rod, box, turn, tube, catmull, rng };
 export const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), sub = (a, b) => a.map((v, i) => v - b[i]), crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, mix = (a, b, t) => a + (b - a) * t, D = Math.PI / 180, R = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 const col = new T.Color(), cc = {}; const rgb = c => cc[c] || (cc[c] = (col.set(c), [col.r, col.g, col.b]));
@@ -96,7 +97,7 @@ float kn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(k
  vec3 N=inverseTransformDirection(normal,viewMatrix); reflectedLight.indirectDiffuse+=in_*uHoldL*diffuseColor.rgb*(.62+.38*smoothstep(-2.5,-.9,vAp.y)); reflectedLight.indirectSpecular+=in_*uHoldL*.10*(1.-vMt.x); }`);
     if (post) post(s);
   }, { key: 'kit' + tint })); return m; };
-  MAT.std = mk({}, 0); MAT.gear = mk({}, 3, 1); MAT.bridge = mk({}, 4, BRIDGEWEAR); MAT.bridge.shadowSide = T.DoubleSide; MAT.dbl = mk({ side: T.DoubleSide }, 1); MAT.net = mk({ map: null, side: T.DoubleSide, alphaTest: .5, alphaMap: netTex() }, 2); MAT.U = U; return MAT;
+  MAT.std = mk({}, 0); MAT.air = mk({}, 5, AIRWEAR); MAT.gear = mk({}, 3, 1); MAT.bridge = mk({}, 4, BRIDGEWEAR); MAT.bridge.shadowSide = T.DoubleSide; MAT.dbl = mk({ side: T.DoubleSide }, 1); MAT.net = mk({ map: null, side: T.DoubleSide, alphaTest: .5, alphaMap: netTex() }, 2); MAT.U = U; return MAT;
 }
 function netTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#fff'; g.lineWidth = 15; g.strokeRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; }
 export function mesh(ink, side = 'std') { const m = new T.Mesh(ink.geo(), kitMat()[side]); m.castShadow = m.receiveShadow = true; m.onBeforeRender = sync; return m; }

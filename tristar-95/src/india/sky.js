@@ -7,7 +7,7 @@ const WHO = [['a320', 'ia', 'Indianair', 31000, 'Indian Airlines A320'], ['a300'
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export class Sky {
   /** o: { e, f, air, say(who, text), busy(): someone else's emergency or a tower order is on, small } */
-  constructor(o) { Object.assign(this, o); this.L = []; this.pool = new Map(); this.t = 20; this.gt = 12; this.on = true; this.M = new T.Matrix4(); this.n = 0; }
+  constructor(o) { Object.assign(this, o); this.L = []; this.pool = new Map(); this.t = 20; this.gt = 12; this.on = true; this.M = new T.Matrix4(); this.n = 0; this.todo = [...WHO]; }
   clear() { for (const q of this.L) this.drop(q); this.L = []; this.t = 15 + R() * 30; this.gt = 8; }
   drop(q) { q.g.visible = false; (this.pool.get(q.key) || this.pool.set(q.key, []).get(q.key)).push(q.g); }
   make(w) { const key = w[0] + w[1], p = this.pool.get(key)?.pop(); if (p) { p.visible = true; return [key, p]; } const a = new Airliner(w[0], w[1], { small: true }), g = new T.Group(); g.add(a.g); g.matrixAutoUpdate = false; g.a = a; this.e.scene.add(g); return [key, g]; }
@@ -27,8 +27,10 @@ export class Sky {
   stand(a) { const f = this.f; for (const k of [3, 2, 0]) { const s = this.air.stand(a, k, true); if (s && distance(s.lat, s.lon, f.lat, f.lon) > 75) return s; } return null; }
   /** the player has the runway, or is about to */
   held(e) { const f = this.f, s = bearing(e.lat, e.lon, f.lat, f.lon) - e.hdg, d = distance(e.lat, e.lon, f.lat, f.lon), al = d * Math.cos(s * D2R), cr = Math.abs(d * Math.sin(s * D2R)); return f.onGround ? cr < 75 && al > -260 && al < e.len + 200 : al > -13000 && al < e.len + 4000 && cr < 2500 && f.agl < 1500; }
+  /** paint one of them now, while nobody minds a short pause, so that it can appear later without one */
+  warm(w) { const [key, g] = this.make(w), m = g.a.C.U.m, r = this.e.renderer || this.e.r; if (r?.initTexture) for (const t of [m.map, m.roughnessMap, m.emissiveMap]) r.initTexture(t); this.drop({ key, g }); }
   tick(dt, e) {
-    const f = this.f; if (!this.on) return; this.t -= dt; this.gt -= dt; const C = this.L.filter(q => q.st === 'cruise').length;
+    const f = this.f; if (!this.on) return; if (this.todo?.length) { if (this.wt === undefined && !f.onGround) while (this.todo.length) this.warm(this.todo.pop()); else if (f.onGround && f.gs < .5 && (this.wt = (this.wt ?? 3) - dt) < 0) { this.wt = 2.5; this.warm(this.todo.pop()); } } this.t -= dt; this.gt -= dt; const C = this.L.filter(q => q.st === 'cruise').length;
     if (this.t < 0) { this.t = 50 + R() * 110; if (C < (this.small ? 1 : 2) && f.agl > 1800 && !this.busy()) this.cruise(); }
     if (this.gt < 0) { this.gt = 20 + R() * 20; const a = this.air.near(f.lat, f.lon, 30000); if (a && !a.plan && a.b !== undefined && this.air.active.has(a.i) && !this.L.some(q => q.a0 === a || q.a === a) && !this.L.some(q => q.S) && !this.busy()) { const E = this.air.ends(a), x = E.find(q => this.held(q)); if (!x) this.arrive(a); } }
     for (const q of this.L) { this.move(q, dt); this.put(q, e); } this.L = this.L.filter(q => { const d = distance(q.lat, q.lon, f.lat, f.lon); if (d > (q.st === 'stand' ? 20000 : 95000) || q.end) { this.drop(q); return false; } return true; });

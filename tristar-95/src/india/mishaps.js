@@ -179,7 +179,7 @@ Stabiliser stuck|The trim does not move any more.|2|a|kE:.75|chime|trimoff,pan,l
 Elevator jams|The yoke will not move fore and aft.|3|a|kE:.3|none|fly,split,mayday,divert,land
 Elevator partly lost|Part of the elevator is gone.|3|a|kE:.45 shake:.5|none|fly,spd:220,mayday,divert,cabin,land
 Elevator heavy|The yoke is very heavy.|2|a|kE:.55 slow:.6|chime|hydcyc,pan
-Elevator loose|The yoke moves, the nose answers late.|2|a|slow:.4|none|fly,spd:220,pan,divert,land
+Elevator loose|The yoke moves, the nose answers late.|2|a|slow:.55|none|fly,spd:220,pan,divert,land
 Rudder hard over|The rudder has gone to the stop!|3|a|hard|none|grab,note:Keep her fast. Above 210 knots the wings are stronger than the rudder,hydcyc,fly,mayday,divert,spdup,land
 Rudder jams|The pedals are stuck.|2|a|kR:0|none|fly,split,pan,longrw,land
 Rudder lost|The rudder has broken away.|3|a|kR:0 shake:.4|none|fly,spd:220,mayday,divert,land
